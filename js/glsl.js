@@ -81,8 +81,9 @@ vec3 headLights(vec3 P,vec3 N,vec3 V,vec3 dif,vec3 F0,float a){
 }
 // rooms: sky light fades away from the open side, four ceiling lamps take over
 uniform int uRoomN; uniform vec4 uRoomA[4],uRoomB[4],uRoomC[4];
-float roomIn(int i,vec3 P){ vec3 q=abs(P-uRoomA[i].xyz)-uRoomB[i].xyz; return smoothstep(.12,-.05,max(q.x,max(q.y,q.z))); }
-float roomDim(vec3 P){ float d=1.; for(int i=0;i<uRoomN;i++){ float k=roomIn(i,P); if(k<=0.) continue; vec2 o=vec2(uRoomA[i].w,uRoomB[i].w); float ol=dot(abs(o),vec2(1.)); float dp=ol>.5?dot(o*uRoomB[i].xz-(P.xz-uRoomA[i].xz)*abs(o),o):9.; d=min(d,mix(1.,.10+.62*exp(-max(dp,0.)*.42)*step(.5,ol),k)); } return d; }
+float roomIn(int i,vec3 P){ vec3 q=abs(P-uRoomA[i].xyz)-uRoomB[i].xyz; float s=uRoomC[i].w; return s>0.?smoothstep(s,-s*.4,max(max(q.x,q.z),q.y*4.)):smoothstep(.12,-.05,max(q.x,max(q.y,q.z))); }
+bool roomOut(){ return uRoomC[0].w+uRoomC[1].w+uRoomC[2].w+uRoomC[3].w>0.; } // an open roof with lamps under it: light, but no walls
+float roomDim(vec3 P){ float d=1.; for(int i=0;i<uRoomN;i++){ if(uRoomC[i].w>0.) continue; float k=roomIn(i,P); if(k<=0.) continue; vec2 o=vec2(uRoomA[i].w,uRoomB[i].w); float ol=dot(abs(o),vec2(1.)); float dp=ol>.5?dot(o*uRoomB[i].xz-(P.xz-uRoomA[i].xz)*abs(o),o):9.; d=min(d,mix(1.,.10+.62*exp(-max(dp,0.)*.42)*step(.5,ol),k)); } return d; }
 vec3 roomLight(vec3 P,vec3 N){ vec3 c=vec3(0); for(int i=0;i<uRoomN;i++){ float k=roomIn(i,P); if(k<=0.) continue; vec3 h=uRoomB[i].xyz; for(int j=0;j<4;j++){ vec3 L=uRoomA[i].xyz+vec3(j<2?-h.x*.5:h.x*.5,h.y*.92,(j&1)==0?-h.z*.5:h.z*.5)-P; float d2=dot(L,L); c+=uRoomC[i].rgb*k*(.25+.75*sat(dot(N,L)/sqrt(d2)))/(d2+1.6); } c+=uRoomC[i].rgb*k*.055; } return c; }
 vec3 roomShine(vec3 P,vec3 R,float r){ vec3 c=vec3(0); for(int i=0;i<uRoomN;i++){ float k=roomIn(i,P); if(k<=0.) continue; vec3 h=uRoomB[i].xyz; float t=(uRoomA[i].y+h.y*.92-P.y)/max(R.y,.02); if(R.y<.02) continue; vec2 q=P.xz+R.xz*t-uRoomA[i].xz; vec2 e=abs(abs(q)-h.xz*.5); float w=.18+r*2.5; c+=uRoomC[i].rgb*k*smoothstep(.75+w,.75-w,e.x)*smoothstep(.10+w,.10-w,e.y)*2.2/(1.+r*20.); } return c; }
 // soft contact shadow under the player's car

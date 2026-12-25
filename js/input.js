@@ -2,7 +2,7 @@
 import { clamp, damp } from './core.js';
 
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ShiftLeft: 'run', ShiftRight: 'run', KeyX: 'fire', ControlLeft: 'aim' };
-const TAPS = { KeyC: 'camera', KeyR: 'reset', KeyM: 'map', KeyP: 'photo', KeyN: 'radio', KeyL: 'lights', Escape: 'pause', KeyT: 'time', KeyG: 'weather', KeyF: 'use', KeyE: 'use', KeyQ: 'arm', KeyU: 'phone', KeyZ: 'sit' };
+const TAPS = { KeyC: 'camera', KeyR: 'reset', KeyM: 'map', KeyP: 'photo', KeyN: 'radio', KeyL: 'lights', Escape: 'pause', KeyT: 'time', KeyG: 'weather', KeyF: 'use', KeyE: 'use', KeyQ: 'arm', KeyI: 'bag', Tab: 'nextarm', KeyB: 'detonate', KeyU: 'phone', KeyZ: 'sit' };
 export const Input = {
   down: { left: 0, right: 0, gas: 0, brake: 0, hand: 0, horn: 0, run: 0, jump: 0, aim: 0, fire: 0 }, stick: null, steer: 0, gas: 0, brake: 0, hand: 0, mode: 'buttons', sens: 1, touch: matchMedia('(pointer:coarse)').matches, tilt: null, look: { x: 0, y: 0, t: -9 },
   init(root, view, act, local) {

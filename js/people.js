@@ -23,22 +23,32 @@ export function loadOutfit(n) {
 
 // ---------------------------------------------------------------- drawing
 const SKIN = 'vec4 r0=vec4(0),r1=vec4(0),r2=vec4(0); for(int i=0;i<WN;i++){ float w=sW[i]; if(w<.002) continue; int j=int(sI[i]+.5)*3; ';
-const VS = `in vec3 position; in vec4 normal,sI,sW; in vec2 uv; in float mid; uniform sampler2D tBone; out vec3 vP,vN; out vec2 vU; flat out float vI; flat out vec4 vT; void main(){ ${SKIN} r0+=texelFetch(tBone,ivec2(j,0),0)*w; r1+=texelFetch(tBone,ivec2(j+1,0),0)*w; r2+=texelFetch(tBone,ivec2(j+2,0),0)*w; } vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); vP=(modelMatrix*vec4(q,1.)).xyz; vN=mat3(modelMatrix)*vec3(dot(r0.xyz,normal.xyz),dot(r1.xyz,normal.xyz),dot(r2.xyz,normal.xyz)); vU=uv; vI=mid; vT=vec4(0); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+// loose cloth: the scarf below the chin and the hem of the thobe trail behind and flutter. uSway: lag to the left, lag to the front, flutter, how far the hem may move
+const CLOTH = `
+#if ROBE==1
+ { float k=mid>1.5?smoothstep(1.62,1.26,position.y)*(position.z>.0?.35:1.):0.; if(mid<.5){ float f=0.; for(int i=0;i<WN;i++){ int b=int(sI[i]+.5); if(b==FA||b==FB||b==FC||b==FD) f+=sW[i]; } k=smoothstep(.60,.10,position.y)*(1.-smoothstep(.0,.25,f))*uSway.w; }
+   if(k>.001){ q.xz+=uSway.xy*k; q.y+=length(uSway.xy)*k*k*.35; q+=vec3(sin(uTime*7.3+position.y*11.+position.x*7.),.35*sin(uTime*9.1+position.x*13.),cos(uTime*6.1+position.y*9.+position.z*8.))*uSway.z*k; } }
+#endif
+`;
+const VS = `in vec3 position; in vec4 normal,sI,sW; in vec2 uv; in float mid; uniform sampler2D tBone; uniform vec4 uSway; out vec3 vP,vN; out vec2 vU; flat out float vI; flat out vec4 vT; void main(){ ${SKIN} r0+=texelFetch(tBone,ivec2(j,0),0)*w; r1+=texelFetch(tBone,ivec2(j+1,0),0)*w; r2+=texelFetch(tBone,ivec2(j+2,0),0)*w; } vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); ${CLOTH} vP=(modelMatrix*vec4(q,1.)).xyz; vN=mat3(modelMatrix)*vec3(dot(r0.xyz,normal.xyz),dot(r1.xyz,normal.xyz),dot(r2.xyz,normal.xyz)); vU=uv; vI=mid; vT=vec4(0); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const CROWD_POSE = `${SKIN} r0+=mix(texelFetch(tBone,ivec2(j,a),0),texelFetch(tBone,ivec2(j,b),0),k)*w; r1+=mix(texelFetch(tBone,ivec2(j+1,a),0),texelFetch(tBone,ivec2(j+1,b),0),k)*w; r2+=mix(texelFetch(tBone,ivec2(j+2,a),0),texelFetch(tBone,ivec2(j+2,b),0),k)*w; } float ws=0.; for(int i=0;i<WN;i++) ws+=sW[i]; r0/=ws; r1/=ws; r2/=ws;`;
 const TURN = 'float s=sin(iA.w),c=cos(iA.w),ct=cos(iC.x),st=sin(iC.x);'; // iC.x: how far the body has tipped over
 const PLACE = 'q=vec3(q.x,q.y*ct-q.z*st,q.y*st+q.z*ct); vP=vec3(-q.x*c+q.z*s,q.y,-q.x*s-q.z*c)+iA.xyz;';
 const CVS = `in vec3 position; in vec4 normal,sI,sW,iA,iB,iC; in vec2 uv; in float mid; uniform sampler2D tBone; out vec3 vP,vN; out vec2 vU; flat out float vI; flat out vec4 vT; void main(){ int a=int(iB.x),b=int(iB.y); float k=iB.z; ${CROWD_POSE} vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); ${TURN} ${PLACE} vec3 n=vec3(dot(r0.xyz,normal.xyz),dot(r1.xyz,normal.xyz),dot(r2.xyz,normal.xyz)); n=vec3(n.x,n.y*ct-n.z*st,n.y*st+n.z*ct); vN=vec3(-n.x*c+n.z*s,n.y,-n.x*s-n.z*c); vU=uv; vI=mid; vT=vec4(iC.yzw,iB.w); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const FS = /* glsl */`
-in vec3 vP,vN; in vec2 vU; flat in float vI; flat in vec4 vT; uniform sampler2DArray tSkin,tSkinN; uniform vec4 uTB,uTK; uniform float uId,uHide,uIns;
+in vec3 vP,vN; in vec2 vU; flat in float vI; flat in vec4 vT; uniform sampler2DArray tSkin,tSkinN; uniform vec4 uTB,uTK; uniform float uId,uHide,uIns,uShut;
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard; int l=int(vI+.5); if(uHide>.5&&l>0) discard;
+  if(dot(vec4(vP,1.),uClip)<0.) discard; int l=int(vI+.5); if(uHide>.5&&(l>0||(uHide>1.5&&distance(vP,uCam)<.47))) discard;
   vec4 t=texture(tSkin,vec3(vU,float(l))); float mk=clamp(t.a*2.-1.,0.,1.); vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   if(l==2&&HAIR>0&&mk<mix(.12,.75,fract(ign(gl_FragCoord.xy)+.21))) discard;
   vec3 alb=t.rgb*t.rgb; float L=dot(alb,vec3(.3,.6,.1)),sk=clamp((alb.r-alb.b)*9.-.25,0.,1.); float r=.86,sp=.45;
   vec4 tb=vT.w>.5?vec4(vT.rgb,.62):uTB; if(l==0&&tb.w>0.){ alb=mix(alb,tb.rgb*(L/tb.w),mk); sk*=1.-mk; }
   if(l==2&&HAIR==0&&uTK.w>0.){ alb=mix(alb,uTK.rgb*(.55+.75*L),mk); }
-  if(l==2) sk=0.; if(l==1){ sk=max(sk,.15); vec2 e=(vU-vec2(.265,.925))/vec2(.055,.05); if(dot(e,e)<1.){ r=.10; sp=1.3; sk=0.; } } r=mix(r,.50,sk); if(l==2&&HAIR>0) r=.55; if(l==0&&L<.02&&vU.y>.62&&mk<.1) r=.35;
-  if(dist<26.){ vec3 q=texture(tSkinN,vec3(vU,float(l))).xyz*2.-1.; q.y=-q.y; vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 a=cross(dy,N),b=cross(N,dx); vec3 T=a*ux.x+b*uy.x,Bt=a*ux.y+b*uy.y; float iv=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); N=normalize(N*max(q.z,.2)+(T*q.x+Bt*q.y)*iv*smoothstep(26.,16.,dist)*1.15); }
+  if(l==2) sk=0.; if(l==1){ sk=max(sk,.15); vec2 e=(vU-EYE)/vec2(.055,.05); if(dot(e,e)<1.){ float lid=mix(-.46,.56,uShut)-.30*e.x*e.x*uShut; if(uShut>.01&&e.y<lid){ vec3 c=texture(tSkin,vec3(.5,.24,1.)).rgb; alb=c*c*vec3(.46,.40,.38)*mix(.75,1.,smoothstep(-.45,.0,e.y))*mix(1.,.05,smoothstep(lid-.22,lid-.10,e.y)); sk=.6; } else { alb*=mix(.30,1.,smoothstep(-.50,-.10,e.y)); r=.08; sp=1.4; sk=0.; } }
+    else if(dist<4.){ float nr=smoothstep(4.,1.2,dist); alb*=mix(1.,.93+.12*vn(vU*760.),nr*sk); alb*=mix(1.,.62+.72*vn(vec2(vU.x*1500.,vU.y*300.)),nr*smoothstep(.05,.012,L)); } }
+  alb*=mix(1.,.80,sk);
+  if(l!=1&&sk<.4){ alb*=mix(1.,l==0?.72:.84,smoothstep(.28,.72,L)); if(dist<2.6){ vec2 w=vU*4900.; float fd=smoothstep(2.2,.7,max(fwidth(w.x),fwidth(w.y))); alb*=1.-.16*fd*(.5+.5*sin(w.x)*sin(w.y)); } } r=mix(r,.50,sk); if(l==2&&HAIR>0) r=.55; if(l==0&&L<.02&&vU.y>.62&&mk<.1) r=.35;
+  if(dist<26.){ vec3 q=texture(tSkinN,vec3(vU,float(l))).xyz*2.-1.; q.y=-q.y; vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 a=cross(dy,N),b=cross(N,dx); vec3 T=a*ux.x+b*uy.x,Bt=a*ux.y+b*uy.y; float iv=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); N=normalize(N*max(q.z,.2)+(T*q.x+Bt*q.y)*iv*smoothstep(26.,16.,dist)*(l!=1&&sk<.4?1.75:1.15)); }
   float dim=roomDim(vP); float wt=uWet*dim*sat(vN.y+.4); alb*=mix(1.,.72,wt); r=mix(r,.45,wt*.6);
   float s=sunVis(vP+N*.02,N); vec3 c=lit(vP,N,V,alb,r,0.,dim*mix(1.,.45,uIns)*(.72+.28*N.y),s,sp); vec3 rl=roomLight(vP,N); c+=alb*rl;
   float nl=dot(N,uSunDir); c+=alb*vec3(1.,.32,.16)*uSunCol*s*sk*.10*smoothstep(-.35,.15,nl)*smoothstep(.55,.0,nl); // light passing through skin
@@ -46,9 +56,11 @@ void main(){
   o_=vec4(applyFog(c,vP),uId);
 }`;
 const uni = v => ({ value: v });
-export const tints = () => ({ uTB: uni(new THREE.Vector4(0, 0, 0, 0)), uTK: uni(new THREE.Vector4(0, 0, 0, 0)), uId: uni(1), uHide: uni(0), uIns: uni(0) });
-const skinMat = (pk, U, bones, crowd) => mat({ name: 'person', vs: crowd ? CVS : VS, fs: FS, side: THREE.DoubleSide, uniforms: { ...U, tSkin: pk.tex, tSkinN: pk.nrm, tBone: bones }, defines: { WN: crowd === 2 ? 2 : 4, HAIR: pk.n === 'blue' || pk.n === 'suit' ? 1 : 0 } });
+export const tints = () => ({ uTB: uni(new THREE.Vector4(0, 0, 0, 0)), uTK: uni(new THREE.Vector4(0, 0, 0, 0)), uId: uni(1), uHide: uni(0), uIns: uni(0), uShut: uni(0), uSway: uni(new THREE.Vector4(0, 0, 0, 1)) });
+const skinMat = (pk, U, bones, crowd) => mat({ name: 'person', vs: crowd ? CVS : VS, fs: FS, side: THREE.DoubleSide, uniforms: { ...U, tSkin: pk.tex, tSkinN: pk.nrm, tBone: bones }, defines: { WN: crowd === 2 ? 2 : 4, HAIR: pk.n === 'blue' || pk.n === 'suit' ? 1 : 0, ROBE: !crowd && (pk.n === 'thobe' || pk.n === 'sheikh') ? 1 : 0, FA: B.L_Foot, FB: B.R_Foot, FC: B.L_Toe ?? B.L_Toe0 ?? 99, FD: B.R_Toe ?? B.R_Toe0 ?? 99, EYE: pk.n === 'jacket' ? 'vec2(.189,.717)' : 'vec2(.265,.925)' } });
 
+// where the eyes are in the body at rest: the middle between them, for glasses
+export function eyes(pk) { if (pk.eyes) return pk.eyes; const P = pk.attr.position.array, U = pk.attr.uv.array, M = pk.attr.mid.array, [u, v] = pk.n === 'jacket' ? [.189, .717] : [.265, .925], o = [0, 0, -9]; let n = 0; for (let i = 0; i < M.length; i++) if (M[i] === 1 && Math.hypot(U[i * 2] / 65535 - u, U[i * 2 + 1] / 65535 - v) < .05) { n++; o[0] += P[i * 3]; o[1] += P[i * 3 + 1]; o[2] = Math.max(o[2], P[i * 3 + 2]); } return pk.eyes = n ? [o[0] / n, o[1] / n, o[2]] : [0, 1.68, .10]; }
 export const crowdMat = (pk, U, bones, k) => skinMat(pk, U, bones, k);
 export const crowdDepth = bones => depthMat(`in vec3 position; in vec4 sI,sW,iA,iB,iC; uniform sampler2D tBone; void main(){ int a=int(iB.x),b=int(iB.y); float k=iB.z; ${CROWD_POSE} vec4 p=vec4(position,1.); vec3 vP,q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); ${TURN} ${PLACE} gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, undefined, { uniforms: { tBone: bones }, defines: { WN: 2 } });
 
@@ -82,6 +94,9 @@ export class Body {
   reach(a, b, c, goal, pole, k = 1) {
     if (k <= 0) return; const A = this.at(a, V3()), P = this.at(b, V3()), C = this.at(c, V3()), l1 = A.distanceTo(P), l2 = P.distanceTo(C); const T = C.clone().lerp(goal, k), d = clamp(A.distanceTo(T), Math.abs(l1 - l2) + .01, (l1 + l2) * .999), n = T.clone().sub(A).normalize(), w = pole.clone().addScaledVector(n, -pole.dot(n)).normalize(), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), J = A.clone().addScaledVector(n, x).addScaledVector(w, h), E = A.clone().addScaledVector(n, d);
     const cur = P.clone().sub(A).normalize(); if (k < 1) J.sub(A).normalize().lerp(cur, 1 - k).normalize(); else J.sub(A).normalize(); qc.setFromUnitVectors(cur, J); this.turn(a, qc); const P2 = this.at(b, V3()), C2 = this.at(c, V3()); qc.setFromUnitVectors(C2.sub(P2).normalize(), E.sub(P2).normalize()); this.turn(b, qc); }
+  // a pose as it stands in the world, and a mixture of two of them that keeps every bone at its length
+  grab(m) { const r = new THREE.Quaternion().setFromRotationMatrix(m); return { q: this.wq.map(q => r.clone().multiply(q)), p: this.at(0).applyMatrix4(m) }; }
+  blend(A, C, p, k) { const { pos, par } = this.pk, o = this.origin = new THREE.Matrix4().makeTranslation(p.x, 0, p.z); for (let i = 0; i < NB; i++) { this.wq[i].slerpQuaternions(A.q[i], C.q[i], k(i)); const q = par[i]; if (q < 0) va.set(0, p.y, 0); else va.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).applyMatrix4(this.W[q]); this.W[i].makeRotationFromQuaternion(this.wq[i]).setPosition(va); } return o; }
   // hand the finished pose to the graphics chip and put the body in the world
   commit(m) { const I = this.pk.inv, D = this.data; for (let i = 0; i < NB; i++) { const e = this.W[i].elements, o = i * 12; for (let r = 0; r < 3; r++) { const a = e[r], b = e[4 + r], c = e[8 + r], d = e[12 + r]; for (let k = 0; k < 4; k++) D[o + r * 4 + k] = a * I[o + k] + b * I[o + 4 + k] + c * I[o + 8 + k] + (k === 3 ? d : 0); } } this.bt.needsUpdate = true; this.root.matrix.copy(m); this.root.matrixWorldNeedsUpdate = true; this.root.updateMatrixWorld(true); if (this.sh) { this.sh.matrix.copy(m); this.sh.matrixWorld.copy(m); } }
   show(v) { this.root.visible = v; if (this.sh) this.sh.visible = v; }

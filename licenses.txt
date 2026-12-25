@@ -1,6 +1,6 @@
 سراب: رخص المواد المستخدمة
 
-== Microsoft Rocketbox (people and their movements, modified) ==
+== Microsoft Rocketbox (people, camels and their movements, modified) ==
 MIT License
 
 Copyright (c) 2020 Microsoft
@@ -47,8 +47,23 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 == Cars ==
-Generic Sport Coupé Car by MMC Works and Realistic Cars by vinish.dev, both CC BY 4.0, modified.
-https://creativecommons.org/licenses/by/4.0/
+All three works are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+They were modified for this game: simplified meshes, new paint and materials,
+new interiors, opening doors, mirrors and number plates.
+
+"Generic Sport Coupé Car" by MMC Works (Márcio Meireles)
+https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882
+
+"Realistic Cars" by vinish.dev
+https://vinish.dev/free-3d-models/realistic-cars
+
+"Generic passenger car pack" by Comrade1280 (saloon, coupe of the eighties, pickup,
+taxi, and the pictures of their lamps)
+https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+
+== Movements for fighting, getting in and out and carrying ==
+Universal Animation Library 1 and 2 by Quaternius, CC0 1.0, modified.
+https://quaternius.com
 
 == Ground materials ==
 ambientCG, CC0.
