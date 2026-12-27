@@ -10,15 +10,17 @@ export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const TAU = Math.PI * 2;
 export function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 export function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+// whole-number dice: gives the same answer here and in the shaders
+export const hi2 = (a, b) => { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) & 1023) / 1024; };
 export function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v); }
 
 // ---------------------------------------------------------------- quality levels
 // px: size of the finished picture in pixels; rs: share of it that is really drawn each frame, the rest is rebuilt from earlier frames
 export const TIERS = {
-  low:    { name: 'low',    px: 1.10e6, rs: .60, msaa: 0, shadow: 1024, casc: 2, pcf: 0, dome: [1024, 256], tiles: 64, steps: 72, cube: 0,   planar: 0,   detail: 512,  lod: 1.7, grid: 24, trees: 0.55, treeLod: 0.6, grass: 0,    bloom: 5, rays: 0, mblur: 0, traffic: 10, parts: 220, interior: 0 },
-  medium: { name: 'medium', px: 1.80e6, rs: .62, msaa: 0, shadow: 1024, casc: 3, pcf: 1, dome: [2048, 512], tiles: 168, steps: 96, cube: 96,  planar: 0,   detail: 512,  lod: 2.0, grid: 32, trees: 0.8,  treeLod: 0.8, grass: 0.5,  bloom: 6, rays: 0, mblur: 0, traffic: 16, parts: 320, interior: 1 },
-  high:   { name: 'high',   px: 2.90e6, rs: .67, msaa: 0, shadow: 1536, casc: 3, pcf: 1, dome: [3072, 768], tiles: 240, steps: 136, cube: 224, planar: 0.4, detail: 1024, lod: 2.4, grid: 32, trees: 1,    treeLod: 1,   grass: 0.8,  bloom: 6, rays: 1, mblur: 7, traffic: 22, parts: 480, interior: 1 },
-  ultra:  { name: 'ultra',  px: 4.60e6, rs: .77, msaa: 0, shadow: 2048, casc: 3, pcf: 2, dome: [4096, 1024], tiles: 320, steps: 160, cube: 256, planar: 0.5, detail: 1024, lod: 3.0, grid: 32, trees: 1,    treeLod: 1.5, grass: 1,    bloom: 7, rays: 1, mblur: 11, traffic: 28, parts: 640, interior: 1 },
+  low:    { name: 'low',    px: 1.10e6, rs: .60, msaa: 0, shadow: 1024, casc: 2, pcf: 0, dome: [1024, 256], tiles: 64, steps: 72, cube: 0,   planar: 0,   detail: 512,  lod: 1.7, grid: 24, trees: 0.55, treeLod: 0.6, grass: 0,    bloom: 5, rays: 0, mblur: 0, traffic: 10, parts: 220, air: 0, interior: 0 },
+  medium: { name: 'medium', px: 1.80e6, rs: .62, msaa: 0, shadow: 1024, casc: 3, pcf: 1, dome: [2048, 512], tiles: 168, steps: 96, cube: 96,  planar: 0,   detail: 512,  lod: 2.0, grid: 32, trees: 0.8,  treeLod: 0.8, grass: 0.5,  bloom: 6, rays: 0, mblur: 0, traffic: 16, parts: 320, air: 0.34, interior: 1 },
+  high:   { name: 'high',   px: 2.90e6, rs: .67, msaa: 0, shadow: 1536, casc: 3, pcf: 1, dome: [3072, 768], tiles: 240, steps: 136, cube: 224, planar: 0.4, detail: 1024, lod: 2.4, grid: 32, trees: 1,    treeLod: 1,   grass: 0.8,  bloom: 6, rays: 1, mblur: 7, traffic: 22, parts: 480, air: 0.5, interior: 1 },
+  ultra:  { name: 'ultra',  px: 4.60e6, rs: .77, msaa: 0, shadow: 2048, casc: 3, pcf: 2, dome: [4096, 1024], tiles: 320, steps: 160, cube: 256, planar: 0.5, detail: 1024, lod: 3.0, grid: 32, trees: 1,    treeLod: 1.5, grass: 1,    bloom: 7, rays: 1, mblur: 11, traffic: 28, parts: 640, air: 0.5, interior: 1 },
 };
 export let Q = TIERS.medium;
 export function setTier(n) { Q = TIERS[n] || TIERS.medium; }
@@ -32,7 +34,7 @@ export const G = {
   uShM: u([new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]), uShT: u(new THREE.Vector4()), tShadow: u(null),
   uFire: u(new THREE.Vector4()), uRoomN: u(0), uRoomA: u([0, 1, 2, 3].map(() => new THREE.Vector4())), uRoomB: u([0, 1, 2, 3].map(() => new THREE.Vector4())), uRoomC: u([0, 1, 2, 3].map(() => new THREE.Vector4())),
   uHeadP: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadD: u([new THREE.Vector4(), new THREE.Vector4()]),
-  tSky: u(null), tDomeA: u(null), tDomeB: u(null), uDome: u(new THREE.Vector4()), uDomeT: u(new THREE.Vector4()), tEnv: u(null), uEnvLod: u(5), tHorizon: u(null), tWeather: u(null), tLampMap: u(null),
+  tSky: u(null), tDomeA: u(null), tDomeB: u(null), uDome: u(new THREE.Vector4()), uDomeT: u(new THREE.Vector4()), tEnv: u(null), uEnvLod: u(5), tHorizon: u(null), tWeather: u(null), tLampMap: u(null), uLM: u(new THREE.Vector4(1, 0, 0, 0)),
   tDet: u(null), tDetN: u(null), tHeight: u(null), tNormal: u(null), tMacro: u(null), tSplat: u(null), tWear: u(null), tRefl: u(null), uRefl: u(new THREE.Vector4(0, 0, 0, 0)), uReflM: u(new THREE.Matrix4()), uClip: u(new THREE.Vector4(0, 1, 0, 1e5)), uRes: u(new THREE.Vector2(1, 1)), uCityCar: u(new THREE.Vector4()),
 };
 

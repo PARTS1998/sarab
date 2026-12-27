@@ -14,6 +14,7 @@ uniform vec4 uHeadP[2], uHeadD[2];
 float sat(float x){ return clamp(x,0.,1.); }
 vec3 sat3(vec3 x){ return clamp(x,0.,1.); }
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float hi2(int a,int b){ uint h=uint(a)*374761393u+uint(b)*668265263u; h=(h^(h>>13u))*1274126177u; return float((h^(h>>16u))&1023u)/1024.; }
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 h22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -23,7 +24,7 @@ float fbm2(vec2 p){ return vn(p)*.55+vn(p*2.03+7.1)*.28+vn(p*4.1+3.7)*.17; }
 export const FRAG = /* glsl */`
 uniform sampler2D tSky, tDomeA, tDomeB, tHorizon, tWeather, tLampMap;
 uniform sampler2DShadow tShadow;
-uniform samplerCube tEnv;
+uniform samplerCube tEnv; uniform vec4 uLM;
 uniform sampler2D tRefl; uniform vec4 uRefl; uniform vec2 uRes;
 vec2 reflUV(vec2 o){ vec2 s=gl_FragCoord.xy/uRes; return clamp(vec2(1.-s.x,s.y)+o,vec2(.002),vec2(.998)); }
 float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
@@ -64,9 +65,11 @@ float sunVis(vec3 P,vec3 N){ float v=hillVis(P)*cloudVis(P); if(v<.004||dot(N,uS
 // tunnel and similar interiors fade the open sky out: uShadow.y is 0 deep inside
 float openSky(vec3 P){ return 1.; }
 
+// the picture of all lamp light: the whole world on its left side, the city much finer on its right
+vec3 lampMap(vec2 p){ vec2 c=(p-vec2(-2232.,192.))/vec2(1320.,1296.); if(c.x>0.&&c.y>0.&&c.x<1.&&c.y<1.) return texture(tLampMap,vec2(uLM.x+clamp(c.x,.0005,.9995)*uLM.y,clamp(c.y,.0005,.9995)*uLM.z)).rgb; vec2 q=p/9216.+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return vec3(0); return texture(tLampMap,vec2(min(q.x,.9995)*uLM.x,q.y)).rgb; }
 float gHi=1.; // surfaces far above the street set this below one
 uniform vec4 uFire;
-vec3 lampAt(vec3 P,vec3 N){ vec3 f=vec3(0); if(uFire.w>0.){ vec3 L=uFire.xyz-P; float d2=dot(L,L); if(d2<900.) f=vec3(1.,.40,.12)*uFire.w*(.22+.78*sat(dot(N,L)/sqrt(d2)))/(d2+1.2)*smoothstep(900.,300.,d2); } if(uLamp<=.001) return f; vec2 q=P.xz/9216.+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return f; vec3 e=texture(tLampMap,q).rgb; return f+e*e*uLamp*.62*(.45+.55*sat(N.y))*gHi; }
+vec3 lampAt(vec3 P,vec3 N){ vec3 f=vec3(0); if(uFire.w>0.){ vec3 L=uFire.xyz-P; float d2=dot(L,L); if(d2<900.) f=vec3(1.,.40,.12)*uFire.w*(.22+.78*sat(dot(N,L)/sqrt(d2)))/(d2+1.2)*smoothstep(900.,300.,d2); } if(uLamp<=.001) return f; vec3 e=lampMap(P.xz); return f+e*e*uLamp*.62*(.45+.55*sat(N.y))*gHi; }
 
 float beamShape(vec2 a){ float cut=smoothstep(.022,-.022,a.y-max(a.x,0.)*.05+.004); return cut*(exp(-pow(abs(a.x)/.46,2.6))*exp(-pow(max(-a.y,0.)/.30,1.3))*.55+1.9*exp(-(a.x*a.x/.034+(a.y+.03)*(a.y+.03)/.0016))); }
 vec3 headLights(vec3 P,vec3 N,vec3 V,vec3 dif,vec3 F0,float a){
@@ -74,7 +77,7 @@ vec3 headLights(vec3 P,vec3 N,vec3 V,vec3 dif,vec3 F0,float a){
   for(int i=0;i<2;i++){ float I=uHeadD[i].w; if(I<=0.) continue;
     vec3 D=uHeadD[i].xyz, q=P-uHeadP[i].xyz; float z=dot(q,D); if(z<.15||z>190.) continue;
     vec3 rt=normalize(vec3(-D.z,0.,D.x)), up=cross(rt,D); float x=dot(q,rt),y=dot(q,up); float s=uHeadP[i].w;
-    float b=beamShape(vec2(x-s,y)/z)+beamShape(vec2(x+s,y)/z); float d2=dot(q,q); vec3 L=-q/sqrt(d2); float nl=dot(N,L); if(nl<=0.) continue;
+    float b=beamShape(vec2(x-s,y)/z)+beamShape(vec2(x+s,y)/z); float d2=dot(q,q); vec3 L=-q/sqrt(d2); float nl=dot(N,L); if(nl<=0.) continue; nl=pow(nl,.60);
     vec3 H=normalize(L+V); float nh=sat(dot(N,H)); float a2=a*a,dn=(nh*a2-nh)*nh+1.; float sp=a2/(PI*dn*dn)*.25/(.1+a*.5);
     r+=(dif/PI+F0*min(sp,40.))*nl*b*I/(1.+d2*.0045)*vec3(1.,.97,.90)*smoothstep(190.,120.,z); }
   return r;
@@ -108,7 +111,7 @@ vec3 ripples(vec2 p,float k){ vec2 n=vec2(0); for(int i=0;i<2;i++){ vec2 q=p*(i=
 `;
 
 // the picture is drawn smaller than it is shown, so detail textures are read a little sharper to match the final size
-const SHARPER = /^(tDet|tDetN|tWear|tMacro|tFol|tCarT|tPlate|tDash|tW|tCol|tNrm|tSkin|tText|tLiv|tArt|tSign)$/;
+const SHARPER = /^(tDet|tDetN|tWear|tMacro|tFol|tCarT|tPlate|tDash|tW|tCol|tNrm|tSkin|tText|tLiv|tArt|tSign|tSigns|tPa|tPn|tLit)$/;
 function sharpen(src) {
   let out = '', i = 0; for (;;) { const k = src.indexOf('texture(', i); if (k < 0) return out + src.slice(i); out += src.slice(i, k); let d = 0, e = k + 7, commas = 0, first = ''; for (; e < src.length; e++) { const c = src[e]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { if (--d === 0) break; } else if (c === ',' && d === 1) { if (!commas) first = src.slice(k + 8, e).trim(); commas++; } }
     const inner = sharpen(src.slice(k + 8, e)); out += 'texture(' + inner + (commas === 1 && SHARPER.test(first) ? ',uBias)' : ')'); i = e + 1; } }
