@@ -11,14 +11,14 @@ export async function loadClips() {
   if (clips) return clips; const { H, at } = await open('anims.png'); clips = {};
   for (const [k, c] of Object.entries(H.clips)) { const n = c.n * NB * 4, b = at(Uint8Array, c.q, n * 2), q = new Float32Array(n); for (let j = 0; j < NB * 4; j++) { let a = 0; for (let f = 0; f < c.n; f++) { const i = j * c.n + f, z = b[i] | b[n + i] << 8; a += z & 1 ? -((z + 1) >> 1) : z >> 1; a = a << 16 >> 16; q[f * NB * 4 + j] = a / 32767; } } clips[k] = { n: c.n, T: c.T, loop: c.loop, v: c.v[2], q, r: at(Float32Array, c.r, c.n * 3) }; } return clips;
 }
-export function loadOutfit(n) {
-  return packs[n] ||= (async () => {
-    const [{ H, at }, img, nrm] = await Promise.all([open('p_' + n + '.png'), loadBitmap('t_' + n + '.webp'), loadBitmap('t_' + n + '_n.webp')]); const nv = H.nv, col = (T, o, k) => { const a = at(T, o, nv * k), r = new T(nv * k); for (let i = 0; i < nv; i++) for (let q = 0; q < k; q++) r[i * k + q] = a[q * nv + i]; return r; };
+export function loadOutfit(n, me = 0) { // me: the player's own head on the same clothes
+  const id = me ? n + '*' : n; return packs[id] ||= (async () => {
+    const [{ H, at }, img, nrm, hc, hn] = await Promise.all([open((me ? 'me_' : 'p_') + n + '.png'), loadBitmap('t_' + n + '.webp'), loadBitmap('t_' + n + '_n.webp'), me ? loadBitmap('me.webp') : 0, me ? loadBitmap('me_n.webp') : 0]); const nv = H.nv, col = (T, o, k) => { const a = at(T, o, nv * k), r = new T(nv * k); for (let i = 0; i < nv; i++) for (let q = 0; q < k; q++) r[i * k + q] = a[q * nv + i]; return r; };
     const p = col(Int16Array, H.p, 3), P = new Float32Array(nv * 3), o = col(Int8Array, H.n, 2), N = new Int8Array(nv * 4); for (let i = 0; i < nv * 3; i++) P[i] = p[i] / 16000; for (let i = 0; i < nv; i++) { let x = o[i * 2] / 127, y = o[i * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y), t = Math.max(-z, 0); x += x >= 0 ? -t : t; y += y >= 0 ? -t : t; const l = 127 / Math.hypot(x, y, z); N[i * 4] = x * l; N[i * 4 + 1] = y * l; N[i * 4 + 2] = z * l; }
     const attr = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 4, true), uv: new THREE.BufferAttribute(col(Uint16Array, H.u, 2), 2, true), sI: new THREE.BufferAttribute(col(Uint8Array, H.j, 4), 4), sW: new THREE.BufferAttribute(col(Uint8Array, H.w, 4), 4, true), mid: new THREE.BufferAttribute(at(Uint8Array, H.m, nv), 1) }, idx = H.lods.map(([o, c]) => new THREE.BufferAttribute(at(Uint16Array, o, c), 1));
     H.bones.forEach((b, i) => { B[b] = i; }); const cut = async b => { const s = b.width, k = Math.round(b.height / s), l = await Promise.all([0, 1, 2].map(i => createImageBitmap(b, 0, Math.min(i, k - 1) * s, s, s, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); return l; };
-    const [c3, n3] = await Promise.all([cut(img), cut(nrm)]); return { n, attr, idx, par: H.par, pos: new Float32Array(H.pos.flat()), bq: new Float32Array(H.bq.flat()), inv: at(Float32Array, H.inv, NB * 12), tex: { value: texArray(c3, false, 4) }, nrm: { value: texArray(n3, false, 2) } };
-  })().catch(e => { delete packs[n]; throw e; });
+    const [c3, n3] = await Promise.all([cut(img), cut(nrm)]); if (me) { if (n === 'jacket') { c3[2] = c3[1]; n3[2] = n3[1]; } c3[1] = hc; n3[1] = hn; } return { n, me, attr, idx, par: H.par, pos: new Float32Array(H.pos.flat()), bq: new Float32Array(H.bq.flat()), inv: at(Float32Array, H.inv, NB * 12), tex: { value: texArray(c3, false, 4) }, nrm: { value: texArray(n3, false, 2) } };
+  })().catch(e => { delete packs[id]; throw e; });
 }
 
 // ---------------------------------------------------------------- drawing
@@ -57,10 +57,10 @@ void main(){
 }`;
 const uni = v => ({ value: v });
 export const tints = () => ({ uTB: uni(new THREE.Vector4(0, 0, 0, 0)), uTK: uni(new THREE.Vector4(0, 0, 0, 0)), uId: uni(1), uHide: uni(0), uIns: uni(0), uShut: uni(0), uSway: uni(new THREE.Vector4(0, 0, 0, 1)) });
-const skinMat = (pk, U, bones, crowd) => mat({ name: 'person', vs: crowd ? CVS : VS, fs: FS, side: THREE.DoubleSide, uniforms: { ...U, tSkin: pk.tex, tSkinN: pk.nrm, tBone: bones }, defines: { WN: crowd === 2 ? 2 : 4, HAIR: pk.n === 'blue' || pk.n === 'suit' ? 1 : 0, ROBE: !crowd && (pk.n === 'thobe' || pk.n === 'sheikh') ? 1 : 0, FA: B.L_Foot, FB: B.R_Foot, FC: B.L_Toe ?? B.L_Toe0 ?? 99, FD: B.R_Toe ?? B.R_Toe0 ?? 99, EYE: pk.n === 'jacket' ? 'vec2(.189,.717)' : 'vec2(.265,.925)' } });
+const skinMat = (pk, U, bones, crowd) => mat({ name: 'person', vs: crowd ? CVS : VS, fs: FS, side: THREE.DoubleSide, uniforms: { ...U, tSkin: pk.tex, tSkinN: pk.nrm, tBone: bones }, defines: { WN: crowd === 2 ? 2 : 4, HAIR: pk.n === 'blue' || pk.n === 'suit' ? 1 : 0, ROBE: !crowd && (pk.n === 'thobe' || pk.n === 'sheikh') ? 1 : 0, FA: B.L_Foot, FB: B.R_Foot, FC: B.L_Toe ?? B.L_Toe0 ?? 99, FD: B.R_Toe ?? B.R_Toe0 ?? 99, EYE: pk.n === 'jacket' && !pk.me ? 'vec2(.189,.717)' : 'vec2(.265,.925)' } });
 
 // where the eyes are in the body at rest: the middle between them, for glasses
-export function eyes(pk) { if (pk.eyes) return pk.eyes; const P = pk.attr.position.array, U = pk.attr.uv.array, M = pk.attr.mid.array, [u, v] = pk.n === 'jacket' ? [.189, .717] : [.265, .925], o = [0, 0, -9]; let n = 0; for (let i = 0; i < M.length; i++) if (M[i] === 1 && Math.hypot(U[i * 2] / 65535 - u, U[i * 2 + 1] / 65535 - v) < .05) { n++; o[0] += P[i * 3]; o[1] += P[i * 3 + 1]; o[2] = Math.max(o[2], P[i * 3 + 2]); } return pk.eyes = n ? [o[0] / n, o[1] / n, o[2]] : [0, 1.68, .10]; }
+export function eyes(pk) { if (pk.eyes) return pk.eyes; const P = pk.attr.position.array, U = pk.attr.uv.array, M = pk.attr.mid.array, [u, v] = pk.n === 'jacket' && !pk.me ? [.189, .717] : [.265, .925], o = [0, 0, -9]; let n = 0; for (let i = 0; i < M.length; i++) if (M[i] === 1 && Math.hypot(U[i * 2] / 65535 - u, U[i * 2 + 1] / 65535 - v) < .05) { n++; o[0] += P[i * 3]; o[1] += P[i * 3 + 1]; o[2] = Math.max(o[2], P[i * 3 + 2]); } return pk.eyes = n ? [o[0] / n, o[1] / n, o[2]] : [0, 1.68, .10]; }
 export const crowdMat = (pk, U, bones, k) => skinMat(pk, U, bones, k);
 export const crowdDepth = bones => depthMat(`in vec3 position; in vec4 sI,sW,iA,iB,iC; uniform sampler2D tBone; void main(){ int a=int(iB.x),b=int(iB.y); float k=iB.z; ${CROWD_POSE} vec4 p=vec4(position,1.); vec3 vP,q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); ${TURN} ${PLACE} gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, undefined, { uniforms: { tBone: bones }, defines: { WN: 2 } });
 

@@ -24,11 +24,11 @@ const STAFF = (() => { const z = V(.30, .04, .95).normalize(), x = V(0, 1, 0).ad
 
 export const Hero = {
   p: V(), v: V(), F: V(0, 0, -1), R: V(1, 0, 0), yaw: 0, kmh: 0, speed: 0, inside: 0, on: false, cy: 0, cp: .12, sp: 0, ph: 0, vy: 0, air: 0, aim: 0, wantAim: 0, armed: null, S: null, kick: 0, guard: 0, hp: 100, hurtT: 9, push: V(), cool: 0, load: 0, phone: 0, turnLean: 0, t: 0, move: { x: 0, y: 0 }, act: null, sit: 0, hidden: false,
-  async init(scene, shadows, world, outfit) { this.world = world; this.scene = scene; const [c, pk] = await Promise.all([loadClips(), loadOutfit(outfit)]); this.C = c; this.body = new Body(shadows); this.body.wear(pk); this.body.u.uId.value = 60; scene.add(this.body.root); this.outfit = outfit; this.props = {}; this.gm = thingMat({ id: 60 }); this.prop('phone', phoneGeo()); this.body.show(false); this.m = new THREE.Matrix4(); this.pm = new THREE.Matrix4(); this.cam = V(); this.look = V(); this.ready = true; },
+  async init(scene, shadows, world, outfit) { this.world = world; this.scene = scene; const [c, pk] = await Promise.all([loadClips(), loadOutfit(outfit, 1)]); this.C = c; this.body = new Body(shadows); this.body.wear(pk); this.body.u.uId.value = 60; scene.add(this.body.root); this.outfit = outfit; this.props = {}; this.gm = thingMat({ id: 60 }); this.prop('phone', phoneGeo()); this.body.show(false); this.m = new THREE.Matrix4(); this.pm = new THREE.Matrix4(); this.cam = V(); this.look = V(); this.ready = true; },
   prop(n, g) { return this.props[n] ||= (() => { const o = new THREE.Mesh(g || armGeo(n), this.gm); o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; o.renderOrder = 3; o.layers.enable(3); this.scene.add(o); return o; })(); },
   get W() { return this.armed ? ARMS[this.armed] : null; },
   get mag() { return this.S?.mags[this.armed] ?? 0; }, set mag(v) { this.S.mags[this.armed] = v; }, get ammo() { return this.S?.amm[this.W?.am] ?? 0; }, set ammo(v) { if (this.W?.am) this.S.amm[this.W.am] = v; },
-  async dress(n) { const pk = await loadOutfit(n); this.outfit = n; this.body.wear(pk); },
+  async dress(n) { const pk = await loadOutfit(n, 1); this.outfit = n; this.body.wear(pk); },
   place(x, z, yaw, y) { this.seat = null; this.sit = 0; this.up = 0; this.act = null; this.p.set(x, y ?? this.world.floor(x, z), z); this.v.set(0, 0, 0); this.vy = 0; this.yaw = yaw; this.cy = yaw; this.cp = .10; this.sp = 0; this.face(); this.snap = true; },
   face() { this.F.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw)); this.R.set(Math.cos(this.yaw), 0, Math.sin(this.yaw)); },
   get dir() { const c = Math.cos(this.cp); return V(Math.sin(this.cy) * c, -Math.sin(this.cp), -Math.cos(this.cy) * c); },
