@@ -11,6 +11,7 @@ import { Audio } from './audio.js';
 import { SPECS } from './physics.js';
 import { PAINTS } from './car.js';
 import { BIKES } from './bikes.js';
+import { worth } from './mods.js';
 import { Arena, MEDALS } from './arena.js';
 
 const $ = id => document.getElementById(id), num = n => Math.round(n).toLocaleString('en-US'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, R = Math.random, pick = L => L[Math.floor(R() * L.length)], wrap = a => a - Math.round(a / 6.28319) * 6.28319, near10 = n => Math.round(n / 50) * 50;
@@ -83,7 +84,7 @@ export const Lot = {
   init(c) { this.c = c; const S = c.S; S.lot ||= []; S.ads ||= []; for (let i = 0; i < 8; i++) if (!S.lot[i] || !SPECS[S.lot[i].k]) S.lot[i] = this.make(i); },
   make(i) { let w = R() * KIND.reduce((a, b) => a + b[1], 0), k = 'city'; for (const [q, n] of KIND) if ((w -= n) <= 0) { k = q; break; } const used = this.c?.S.lot.map(o => o?.k) || []; for (let n = 0; n < 9 && used.filter(q => q === k).length > (n > 5 ? 1 : 0); n++) k = pick(KIND)[0]; const hp = .16 + Math.pow(R(), .8) * .72, rec = { k, pi: Math.floor(R() * 10), hp, fuel: .1 + R() * .3, dents: [], crk: [0, 0, 0, 0], raw: Math.round((1 - hp) * 6), sale: 1, id: 'lot' + i + Date.now().toString(36) + i, off: .80 + R() * .30, km: 40 + Math.round(R() * 260) }; return rec; },
   // what a car is worth as it stands
-  value(rec) { const b = this.c.price(rec.k), hp = rec.hp ?? 1, up = rec.up || {}; return near10(b * .80 * (.40 + .60 * hp) * (1 - .025 * (rec.dents?.length || rec.raw || 0)) * (1 - .03 * (rec.crk || []).filter(v => v > .05).length) + ((up.e || 0) + (up.g || 0) + (up.b || 0)) * 1800 + (rec.rim ? 1200 : 0) + (rec.neon ? 500 : 0) + (rec.fin ? 700 : 0)); }, ask(rec) { return near10(this.value(rec) * rec.off); },
+  value(rec) { const b = this.c.price(rec.k), hp = rec.hp ?? 1; return near10(b * .80 * (.40 + .60 * hp) * (1 - .025 * (rec.dents?.length || rec.raw || 0)) * (1 - .03 * (rec.crk || []).filter(v => v > .05).length) + worth(rec) * .5); }, ask(rec) { return near10(this.value(rec) * rec.off); },
   state(rec) { const h = rec.hp ?? 1; return h > .85 ? 'نظيفة' : h > .62 ? 'شوية ضربات' : h > .38 ? 'بدها سمكرة' : 'خربانة، بدها شغل كثير'; }, name(rec) { return SPECS[rec.k].n; },
   tick(dt, p) {
     const P = Town.by('used'), c = this.c, S = c.S, m = P.mid ||= P.P(-20, 24), d = Math.hypot(m[0] - p.x, m[1] - p.z); if (d < 130 && !this.near) { this.near = 1; this.fill(); } else if (d > 210 && this.near) { this.near = 0; for (const r of this.rides) if (r.rec.sale) c.drop(r); this.rides = []; }

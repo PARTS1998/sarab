@@ -10,7 +10,7 @@ uniform vec3 uCam, uSunDir, uSunCol, uSH[9];
 uniform vec4 uFog, uDust, uCloud, uShadow, uShT, uDome, uDomeT, uCityCar, uClip;
 uniform vec2 uWind;
 uniform mat4 uShM[3];
-uniform vec4 uHeadP[2], uHeadD[2];
+uniform vec4 uHeadP[2], uHeadD[2]; uniform vec3 uHeadC;
 float sat(float x){ return clamp(x,0.,1.); }
 vec3 sat3(vec3 x){ return clamp(x,0.,1.); }
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
@@ -79,7 +79,7 @@ vec3 headLights(vec3 P,vec3 N,vec3 V,vec3 dif,vec3 F0,float a){
     vec3 rt=normalize(vec3(-D.z,0.,D.x)), up=cross(rt,D); float x=dot(q,rt),y=dot(q,up); float s=uHeadP[i].w;
     float b=beamShape(vec2(x-s,y)/z)+beamShape(vec2(x+s,y)/z); float d2=dot(q,q); vec3 L=-q/sqrt(d2); float nl=dot(N,L); if(nl<=0.) continue; nl=pow(nl,.60);
     vec3 H=normalize(L+V); float nh=sat(dot(N,H)); float a2=a*a,dn=(nh*a2-nh)*nh+1.; float sp=a2/(PI*dn*dn)*.25/(.1+a*.5);
-    r+=(dif/PI+F0*min(sp,40.))*nl*b*I/(1.+d2*.0045)*vec3(1.,.97,.90)*smoothstep(190.,120.,z); }
+    r+=(dif/PI+F0*min(sp,40.))*nl*b*I/(1.+d2*.0045)*uHeadC*smoothstep(190.,120.,z); }
   return r;
 }
 // rooms: sky light fades away from the open side, four ceiling lamps take over

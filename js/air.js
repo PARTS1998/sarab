@@ -16,7 +16,7 @@ void main(){
     c+=uB[i].rgb*s*(a1-a0)/(hh*float(STEPS)); }
   // the player's own beams
   if(uHeadD[0].w>0.&&uAir.w>0.){ vec3 P0=uHeadP[0].xyz-uCam,H=uHeadD[0].xyz; float dz=dot(V,H),z0=-dot(P0,H),ta=0.,tb=T; if(abs(dz)>1e-4){ float u=(.25-z0)/dz,v=(30.-z0)/dz; ta=max(ta,min(u,v)); tb=min(tb,max(u,v)); } else if(z0<.25||z0>30.) tb=0.;
-    if(tb>ta){ vec3 rt=normalize(vec3(-H.z,0.,H.x)),up=cross(rt,H); float s=0.; for(int k=0;k<BEAM;k++){ vec3 q=V*mix(ta,tb,(float(k)+j)/float(BEAM))-P0; float f=dot(q,H); vec2 a=vec2(dot(q,rt),dot(q,up)),o=vec2(uHeadP[0].w,0.); s+=(beamShape((a-o)/f)+beamShape((a+o)/f))/(1.+f*f*.022)*smoothstep(30.,18.,f); } c+=vec3(1.,.95,.86)*uHeadD[0].w*s*(tb-ta)/float(BEAM)*uAir.w; } }
+    if(tb>ta){ vec3 rt=normalize(vec3(-H.z,0.,H.x)),up=cross(rt,H); float s=0.; for(int k=0;k<BEAM;k++){ vec3 q=V*mix(ta,tb,(float(k)+j)/float(BEAM))-P0; float f=dot(q,H); vec2 a=vec2(dot(q,rt),dot(q,up)),o=vec2(uHeadP[0].w,0.); s+=(beamShape((a-o)/f)+beamShape((a+o)/f))/(1.+f*f*.022)*smoothstep(30.,18.,f); } c+=uHeadC*vec3(1.,.98,.955)*uHeadD[0].w*s*(tb-ta)/float(BEAM)*uAir.w; } }
   #if SHAFT>0
   if(uAir.y>0.){ float g=.74,m=dot(V,uSunDir),ph=(1.-g*g)/(12.566*pow(1.+g*g-2.*g*m,1.5)),S=min(D,230.),s=0.; for(int k=0;k<SHAFT;k++){ float x=(float(k)+j)/float(SHAFT),t=S*x*x; s+=(shOne(uCam+V*t)-.42)*2.*x*exp(-t*.0045); } c+=uSunCol*ph*max(s,0.)*S/float(SHAFT)*uAir.y*cloudVis(uCam+V*60.)*hillVis(uCam); }
   #endif

@@ -33,7 +33,7 @@ export const G = {
   uJit: u(new THREE.Vector2()), uBias: u(0), uDamp: u(0), uWet: u(0), uRain: u(0), uNight: u(0), uLamp: u(0), uCloud: u(new THREE.Vector4(.45, 0, 0, 0)), uWind: u(new THREE.Vector2(1, 0.35)), uShadow: u(new THREE.Vector4(1, 1, 0, 0)),
   uShM: u([new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]), uShT: u(new THREE.Vector4()), tShadow: u(null),
   uFire: u(new THREE.Vector4()), uRoomN: u(0), uRoomA: u([0, 1, 2, 3].map(() => new THREE.Vector4())), uRoomB: u([0, 1, 2, 3].map(() => new THREE.Vector4())), uRoomC: u([0, 1, 2, 3].map(() => new THREE.Vector4())),
-  uHeadP: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadD: u([new THREE.Vector4(), new THREE.Vector4()]),
+  uHeadP: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadD: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadC: u(new THREE.Vector3(1, .97, .90)),
   tSky: u(null), tDomeA: u(null), tDomeB: u(null), uDome: u(new THREE.Vector4()), uDomeT: u(new THREE.Vector4()), tEnv: u(null), uEnvLod: u(5), tHorizon: u(null), tWeather: u(null), tLampMap: u(null), uLM: u(new THREE.Vector4(1, 0, 0, 0)),
   tDet: u(null), tDetN: u(null), tHeight: u(null), tNormal: u(null), tMacro: u(null), tSplat: u(null), tWear: u(null), tRefl: u(null), uRefl: u(new THREE.Vector4(0, 0, 0, 0)), uReflM: u(new THREE.Matrix4()), uClip: u(new THREE.Vector4(0, 1, 0, 1e5)), uRes: u(new THREE.Vector2(1, 1)), uCityCar: u(new THREE.Vector4()),
 };
