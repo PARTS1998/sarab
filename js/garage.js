@@ -10,9 +10,9 @@ import { Shop } from './shop.js';
 import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id), num = n => Math.round(n).toLocaleString('en-US'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
-// the eleven that have a name of their own in the save; any second one of a kind gets a number
-export const STD = ['saloon', 'coupe', 'sport', 'super', 'muscle', 'rear', 'exec', 'jeep', 'ev', 'limo', 'city'];
-export const NEW = { city: 22000, pickup: 38000, saloon: 45000, classic: 56000, rear: 70000, muscle: 85000, jeep: 90000, sport: 95000, exec: 110000, ev: 120000, coupe: 150000, limo: 180000, super: 320000 };
+// those that have a name of their own in the save; any second one of a kind gets a number
+export const STD = ['saloon', 'e30', 'patrol', 'coupe', 'sport', 'super', 'muscle', 'rear', 'exec', 'jeep', 'ev', 'limo', 'city'];
+export const NEW = { city: 22000, pickup: 38000, saloon: 45000, classic: 56000, e30: 65000, rear: 70000, muscle: 85000, jeep: 90000, sport: 95000, exec: 110000, ev: 120000, coupe: 150000, patrol: 160000, limo: 180000, super: 320000 };
 const DRIVE = { awd: 'دفع رباعي', fwd: 'دفع أمامي', rwd: 'دفع خلفي' };
 export const Garage = {
   c: null, trial: null,

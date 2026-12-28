@@ -35,7 +35,7 @@ export const Wear = {
   fix(r) { const rec = this.of(r.rec); rec.hp = 1; rec.dents = []; rec.crk = [0, 0, 0, 0]; this.look(r); this.warned = 0; },
   // every frame at the wheel: what the engine may still do. Changes the pedals in me.in
   drive(dt, me, r) {
-    if (r.info.pedal || r.info.boat) return; const rec = this.of(r.rec), ev = !!me.s.ev, I = me.in, use = (.00010 + .00062 * I.gas * (.35 + .65 * clamp(me.rpm / me.s.redline))) * (r.kind === 'city' ? .7 : r.kind === 'super' || r.kind === 'limo' || r.kind === 'jeep' ? 1.25 : 1); if (!this.fill) rec.fuel = Math.max(0, rec.fuel - use * dt);
+    if (r.info.pedal || r.info.boat) return; const rec = this.of(r.rec), ev = !!me.s.ev, I = me.in, use = (.00010 + .00062 * I.gas * (.35 + .65 * clamp(me.rpm / me.s.redline))) * (r.kind === 'city' ? .7 : r.kind === 'super' || r.kind === 'limo' || r.kind === 'jeep' || r.kind === 'patrol' ? 1.25 : 1); if (!this.fill) rec.fuel = Math.max(0, rec.fuel - use * dt);
     if (rec.fuel < .13 && this.warned < 1) { this.warned = 1; this.c.ui.toast(ev ? 'البطارية قرّبت تخلص. أقرب محطة على الخريطة' : 'البنزين قرّب يخلص. أقرب محطة على الخريطة', 3.4); this.c.near?.(); } if (rec.fuel > .2) this.warned = 0; if (rec.fuel <= 0) { if (this.warned < 2) { this.warned = 2; this.c.ui.toast(ev ? 'خلصت البطارية' : 'خلص البنزين', 2.6); } I.gas = 0; if (me.gear < 0) I.brake = 0; }
     if (rec.hp < .35) { const k = lerp(.30, 1, rec.hp / .35); I.gas *= k; I.steer = clamp(I.steer + Math.sin(this.t * 1.7) * .05 * (1 - rec.hp / .35) * smooth(3, 14, Math.abs(me.speed)), -1, 1); if (me.gear < 0) I.brake *= Math.max(k, .6); }
   },

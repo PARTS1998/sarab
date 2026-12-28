@@ -47,13 +47,23 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 == Cars ==
-All four works are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+All six works are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 They were modified for this game: simplified meshes, new paint and materials,
 new interiors, opening doors, mirrors and number plates.
 
 "BMW 3-Series E36 [Street]" by Black Snow (the E36; engine, badges and maker's
 marks left out, new gauges, radio, plates, tyres and lamps)
 https://sketchfab.com/3d-models/bmw-3-series-e36-street-13d0a12ecda04317b96ce1e618300412
+
+"FREE BMW M3 E30" by Martin Trafas (Bexxie) (the E30; badges and maker's marks
+left out, new cabin, gauges, plates, tyres and lamps; its seats and door cards
+come from the E36 above)
+https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422
+
+"Nissan Patrol VTC SUPER SAFARI 2019" by DR1KING100K (the Patrol; roof load,
+badges and maker's marks left out, new lettering, gauges, screen, plates, tyres
+and lamps, far fewer triangles)
+https://sketchfab.com/3d-models/nissan-patrol-vtc-super-safari-2019-d8b24fd4586041ddad77d93b2ff7f6f5
 
 "Generic Sport Coupé Car" by MMC Works (Márcio Meireles)
 https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882

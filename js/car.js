@@ -43,21 +43,21 @@ void main(){
   #ifdef INST
   paint=vPaint; lt=vec4(mod(vS,2.),uLt.y,mod(floor(vS*.5),2.),mod(floor(vS*.25),2.));
   #endif
-  vec3 alb=vC.rgb*vC.rgb,em=vec3(0); float r=vM.y,mt=vM.z,cc=0.,sp=1.;
+  vec3 alb=vC.rgb*vC.rgb,em=vec3(0); float lift=1.,r=vM.y,mt=vM.z,cc=0.,sp=1.;
   #ifndef INST
   float ly=vM.w*255.; if(uSeat.w>.5&&(ly>1.5&&ly<3.5)&&k==0&&vL.y>.25) alb=uSeat.rgb*(ly>2.5?.55:1.); if(ly<30.&&dist<16.){ // fine grain: leather, tread, carbon weave
     vec4 t=texture(tCarT,vec3(vU,floor(ly+.5))); float f=smoothstep(16.,7.,dist); alb*=mix(1.,t.b*2.,f); if(k==10) alb=mix(vec3(.0015),alb,t.a); else { vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 a=cross(dy,N),b=cross(N,dx); vec3 T=a*ux.x+b*uy.x,B=a*ux.y+b*uy.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec2 n=(t.xy*255.-128.)/127.*f*(k==14?1.5:1.); N=normalize(N+(T*n.x-B*n.y)*iv*(gl_FrontFacing?1.:-1.)); } }
   #endif
   #ifndef INST
-  if(k<3&&uIn>.5&&(!gl_FrontFacing||(dist<1.2&&abs(vL.x)<.84))){ k=0; alb=vec3(.016); r=.85; mt=0.; } // the inside of the body shell
+  if(uIn>.5&&(k<3&&!gl_FrontFacing||(k==1||k==2)&&abs(vL.x)<uIn&&(dist<1.2||vL.z>uMirC[1].z-.30))){ k=0; alb=vec3(.016); r=.85; mt=0.; } // the inside of the body shell
   #endif
   #ifndef INST
   if(vD>.02&&!wheel){ vec3 fn=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(fn,Ng)<0.) fn=-fn; Ng=normalize(mix(Ng,fn,sat(vD*1.5))); N=Ng; } // crumpled metal shows its folds
   #endif
   if(k==1||k==2){ // paint: coloured base with flakes under a hard clear coat
-    float met=uPT.x; if(k==1) alb=paint; mt=met*.92; r=mix(.52,uPT.y,met); cc=1.;
+    float met=uPT.x; if(k==2&&vM.z>.01&&vM.z<.03) met=.04; if(k==1) alb=paint; mt=met*.92; r=mix(.52,uPT.y,met); cc=1.;
     #ifndef INST
-    float fl=smoothstep(7.,1.,dist)*uPT.z; if(fl>.01){ vec3 c=floor(vL*820.); vec3 h=vec3(flakeN(c),flakeN(c+11.),flakeN(c+23.))-.5; N=normalize(N+h*.12*fl); alb*=1.+h.x*.25*fl; }
+    float fl=smoothstep(7.,1.,dist)*uPT.z*step(.05,met); if(fl>.01){ vec3 c=floor(vL*820.); vec3 h=vec3(flakeN(c),flakeN(c+11.),flakeN(c+23.))-.5; N=normalize(N+h*.12*fl); alb*=1.+h.x*.25*fl; }
     #endif
     float fr=1.-sat(dot(Ng,V)); alb=mix(alb,alb*uPT.w+alb.brg*.10*met,fr*fr*.45);
     #ifndef INST
@@ -85,9 +85,11 @@ void main(){
   else if(k==13){ cc=1.; alb=vec3(.006,.008,.010); r=.05; sp=1.; }
   else if(k==16&&uIn>.5&&vL.y<1.3){ alb=vec3(.004); r=.9; }
   else if(k==16){ // lamps of the older cars: ribbed glass seen in a photograph
-    float sel=step(.1,mt); mt=0.; vec3 t=texture(tLamp,vU).rgb; alb=t*t*.85; r=.10; cc=1.; float red=step(t.g*1.7+.06,t.r),amb=step(t.b*1.9+.08,t.g)*(1.-red),l2=max(t.r,max(t.g,t.b)); l2*=l2; red*=1.-sel; amb=max(amb,sel); vec3 blink=vec3(1.,.34,.02)*step(.5,fract(uTime*1.45))*(vL.x<0.?lt.z:lt.w)*15.*mix(1.,l2*1.5+.25,sel); if(max(vU.x*.3,vU.y)<.1){ alb=t*t; r=.2; em=alb*uLamp*1.5; } else if(vL.z<0.) em=amb>.5?blink:red>.5?vec3(0):HLC*vec3(1.,.97,.89)*lt.y*24.*l2; else { em=red>.5?vec3(1.,.016,.008)*(lt.x*20.+lt.y*4.)*l2*1.8:amb>.5?blink:vec3(1.,.97,.93)*uLt2.z*9.*l2; alb*=1.-.85*TSM; em*=1.-.60*TSM; } }
+    float sel=step(.1,mt),own=min(1.,alb.r*1.45); mt=0.; vec3 t=texture(tLamp,vU).rgb; alb=t*t*.85; r=.10; cc=1.; float red=step(t.g*1.7+.06,t.r),amb=step(t.b*1.9+.08,t.g)*(1.-red),l2=max(t.r,max(t.g,t.b)); l2*=l2; red*=1.-sel; amb=max(amb,sel); vec3 blink=vec3(1.,.34,.02)*step(.5,fract(uTime*1.45))*(vL.x<0.?lt.z:lt.w)*15.*mix(1.,l2*1.5+.25,sel); if(max(vU.x*.3,vU.y)<.1){ alb=t*t; r=.2; em=alb*uLamp*1.5; } else if(vL.z<0.) em=amb>.5?blink:red>.5?vec3(0):HLC*vec3(1.,.97,.89)*lt.y*24.*l2; else { em=red>.5?vec3(1.,.016,.008)*(lt.x*20.+lt.y*4.)*l2*1.8*(1.-.62*uNight):amb>.5?blink:vec3(1.,.97,.93)*uLt2.z*9.*l2; alb*=1.-.85*TSM; em*=1.-.60*TSM; } em*=own; }
   else if(k==19){ // a place in the car's own picture: buttons and gauge faces glow amber with the lamps on, cloth takes the colour of the seats
-    vec3 t=texture(tLamp,vU).rgb; t*=t; alb*=t; if(mt>.5) em=t*vec3(1.,.34,.045)*lt.y*uScr*.8; else if(mt>.1&&uSeat.w>.5) alb=uSeat.rgb*(.62+dot(t,vec3(6.))); mt=0.; }
+    vec3 t=texture(tLamp,vU).rgb; t*=t; alb*=t; if(mt>.5) lift=.22; if(mt>.03&&mt<.1) cc=1.; if(mt>.5) em=t*vec3(1.,.34,.045)*lt.y*uScr*.8; else if(mt>.1&&uSeat.w>.5) alb=uSeat.rgb*(.62+dot(t,vec3(6.))); mt=0.; }
+  else if(k==20){ // round lamps: a chromed bowl seen through fluted glass; the ribs stand in the car's own picture and bend what the bowl mirrors
+    float own=mt; mt=1.; r=.09; cc=.9; if(vU.x>0.){ vec2 q=(textureLod(tLamp,vU,0.).rg*2.-1.)*smoothstep(26.,5.,dist); N=normalize(N+mat3(modelMatrix)*vec3(q.x,q.y,0.)*.85); own*=.72+.55*abs(q.x); } em=vM.z<.03?vec3(1.,.34,.02)*step(.5,fract(uTime*1.45))*(vL.x<0.?lt.z:lt.w)*7.*(.7+.6*abs(N.x)):HLC*HLC*lt.y*30.*own; }
   else if(k==18){ em=alb*vec3(1.,.95,.86)*uLt2.w*(1.+mt*22.); mt=0.; }
   else if(k==14){ sp=.55; }
   else if(k==15){ // live rear view for the driver; from outside the surroundings are enough
@@ -98,7 +100,7 @@ void main(){
     m=envAt(Rm,.03);
     o_=vec4(m*vec3(.80,.86,.88),mark); return; }
   #ifndef INST
-  if(uIn>.5&&!wheel){ cab=(1.-smoothstep(.45,.80,ao))*step(length(vL.xz-uMirC[1].xz-vec2(0.,.45)),1.7); if(mt<.3&&cc<.5) alb+=vec3(.034,.033,.032)*cab; ao=mix(ao,.20+.80*sqrt(ao),cab); }
+  if(uIn>.5&&!wheel){ cab=(1.-smoothstep(.45,.80,ao))*step(length(vL.xz-uMirC[1].xz-vec2(0.,.45)),1.7)*(1.-.92*smoothstep(.02,.20,alb.g)*(1.-mt)); if(mt<.3&&cc<.5) alb+=vec3(.034,.033,.032)*cab*lift; ao=mix(ao,.20+.80*sqrt(ao),cab); }
   #endif
   #ifndef INST
   if(vD>.02&&k<3){ float n1=vn(vL.zy*vec2(17.,23.)+vL.x*19.),n2=vn(vL.zy*vec2(61.,74.)+vL.x*55.),fine=1.-smoothstep(.0016,.006,fwidth(vL.y)+fwidth(vL.x)),st=mix(.5,vn(vec2(vL.z*5.+vL.x*4.,vL.y*210.+vL.x*30.)),fine); float sc=smoothstep(.70,.86,vD*.66+n1*.34+n2*.13),sh=smoothstep(.62,.74,vD*.5+n1*.22+st*.36)*(1.-sc); vec3 bare=mix(vec3(.155,.15,.145),vec3(.30,.30,.31),n2); alb=mix(alb,bare,sc*.9); alb=mix(alb,alb*.5+vec3(.11),sh*.55); r=mix(r,.58,max(sc,sh*.6)); cc*=1.-max(sc*.92,sh*.5); mt=mix(mt,.45,sc); } // scraped to the bare metal
@@ -143,7 +145,7 @@ const blackCube = () => new THREE.WebGLCubeRenderTarget(1, { type: HALF_T });
 export const PAINTS = [ // name, base colour, metallic, roughness, flake, edge tint
   { n: 'أحمر ياقوتي', c: [.55, .010, .014], m: .45, r: .36, f: 1, e: .55 }, { n: 'أزرق ليلي', c: [.016, .065, .27], m: .55, r: .34, f: 1, e: 1.5 }, { n: 'رمادي معدني', c: [.17, .18, .195], m: .85, r: .32, f: 1, e: 1.1 }, { n: 'فضي', c: [.50, .515, .53], m: .92, r: .30, f: 1, e: 1.05 },
   { n: 'أبيض لؤلؤي', c: [.74, .73, .70], m: .22, r: .35, f: .5, e: 1.05 }, { n: 'أسود لامع', c: [.009, .009, .011], m: .3, r: .25, f: .4, e: 1 }, { n: 'برتقالي الغروب', c: [.70, .12, .008], m: .38, r: .34, f: 1, e: .6 },
-  { n: 'أخضر غامق', c: [.010, .075, .038], m: .55, r: .34, f: 1, e: 1.5 }, { n: 'رملي', c: [.40, .315, .205], m: .10, r: .40, f: .2, e: 1 }, { n: 'أصفر', c: [.78, .42, .006], m: .15, r: .36, f: .4, e: .9 }, { n: 'كحلي غامق', c: [.0055, .017, .078], m: .50, r: .33, f: 1, e: 1.6 },
+  { n: 'أخضر غامق', c: [.010, .075, .038], m: .55, r: .34, f: 1, e: 1.5 }, { n: 'رملي', c: [.40, .315, .205], m: .10, r: .40, f: .2, e: 1 }, { n: 'أصفر', c: [.78, .42, .006], m: .15, r: .36, f: .4, e: .9 }, { n: 'كحلي غامق', c: [.0055, .017, .078], m: .50, r: .33, f: 1, e: 1.6 }, { n: 'رمادي زيتوني', c: [.118, .124, .106], m: .55, r: .34, f: 1, e: 1.15 },
 ];
 
 export const CarEnv = { // six small views of the surroundings, one refreshed each frame
@@ -199,7 +201,7 @@ export class CarModel {
     this.add = add; this.gm = gm; this.geo = geo; this.shadows = shadows; this.shell = add(geo.body); if (geo.sign && pack.sign) add(geo.sign); if (geo.glass) this.glass = add(geo.glass, this.body, gm, 80); this.open = [0, 0];
     this.wheels = I.hub.map((w, i) => { const g = new THREE.Group(), sp = new THREE.Group(), L = w[0] < 0; g.position.set(...w); const o = add(i > 1 && geo.wheel2 ? geo.wheel2 : geo.wheel, sp); if (!L) o.rotation.y = Math.PI; let c = null; if (geo.caliper) { c = add(geo.caliper, g); if (!L) c.rotation.y = Math.PI; } g.add(sp); this.root.add(g); return { g, sp, base: w, o, c, L, w2: i > 1 && geo.wheel2 ? 'wheel2' : 'wheel' }; });
     if (geo.steer) { const p = new THREE.Group(); p.position.set(...I.steer); p.rotation.x = I.tilt; const t = new THREE.Group(); p.add(t); add(geo.steer, t); this.body.add(p); this.steer = t; }
-    if (I.dials) this.needles = I.dials.map((p, i) => { const g = new THREE.Group(), t = new THREE.Group(); g.position.set(...p); g.rotation.x = I.dtilt; g.add(t); add(needleGeo(i > 1), t); this.body.add(g); g.visible = false; return t; });
+    if (I.dials) this.needles = I.dials.map((p, i) => { const g = new THREE.Group(), t = new THREE.Group(); g.position.set(...p); g.rotation.x = I.dtilt; if (I.dsc) g.scale.setScalar(I.dsc[i > 1 ? 1 : 0]); g.add(t); add(needleGeo(i > 1), t); this.body.add(g); g.visible = false; return t; });
     if (geo.lod1) { this.low = new THREE.Mesh(geo.lod1, this.m); this.low.renderOrder = 1; this.low.layers.set(3); this.body.add(this.low); this.shell.layers.disable(3); this.steer?.children[0]?.layers.disable(3); }
     if (shadows) { this.sh = new THREE.Mesh(geo.lod1, carDepth()); this.sh.matrixAutoUpdate = false; this.sh.userData.moves = 1; shadows.add(this.sh, [0, 1]); if (geo.glass) { this.shG = new THREE.Mesh(geo.glass, this.sh.material); this.shG.matrixAutoUpdate = false; this.shG.userData.moves = 1; shadows.add(this.shG, [0, 1]); } this.shW = this.wheels.map((w, i) => { const r = (i > 1 && I.R2 || I.R) * .97, c = new THREE.CylinderGeometry(r, r, .22, 18).rotateZ(Math.PI / 2); c.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(c.attributes.position.count * 4), 4)); const o = new THREE.Mesh(c, this.sh.material); o.matrixAutoUpdate = false; o.userData.moves = 1; shadows.add(o, [0, 1]); return o; }); }
     this.spin = [0, 0, 0, 0]; this.drop = 0; this.camber = 0; this.track = 0; this.pk = '0,0,0,0,0,0,0';
@@ -211,9 +213,9 @@ export class CarModel {
   }
   // seen from far: no cabin, dark windows, a sixth of the triangles
   far(v) { if (!this.low || !!this.isFar === v) return; this.isFar = v; const f = v ? 'disable' : 'enable'; this.shell.layers[f](0); this.low.layers[v ? 'enable' : 'disable'](0); if (this.steer) this.steer.visible = !v; const U = this.u.uTint; if (v) { this.tint0 = U.value; U.value = Math.max(U.value, .86); } else U.value = this.tint0 ?? U.value; }
-  sit(v) { this.inside = v; if (this.shG) this.shG.visible = !v; this.u.uIn.value = v ? 1 : 0; this.u.tMir.value = v && CarEnv.back ? CarEnv.back.texture : noMir; }
+  sit(v) { this.inside = v; if (this.shG) this.shG.visible = !v; this.u.uIn.value = v ? { e36: .74, e30: .625 }[this.I.id] || .84 : 0; /* how far out the inside of the shell reaches: beyond it is the mirror's case */ this.u.tMir.value = v && CarEnv.back ? CarEnv.back.texture : noMir; }
   // needles: speed, revs, fuel, water. Kept still and unseen when nobody is near enough to read them
-  gauges(kmh, rpm, fuel, warm) { if (!this.needles) return; const e = this.root.matrix.elements, c = G.uCam.value, on = Math.hypot(e[12] - c.x, e[14] - c.z) < 5; [lerp(-122, 122, clamp(kmh / 280)), lerp(-122, 122, clamp(rpm / 8000)), lerp(-52, 52, clamp(fuel)), lerp(-52, 52, clamp(warm))].forEach((a, i) => { const t = this.needles[i]; t.parent.visible = on; t.rotation.z = -a * Math.PI / 180; }); }
+  gauges(kmh, rpm, fuel, warm) { if (!this.needles) return; const [top, rev] = this.I.gmax || [280, 8000], e = this.root.matrix.elements, c = G.uCam.value, on = Math.hypot(e[12] - c.x, e[14] - c.z) < 5; [lerp(-122, 122, clamp(kmh / top)), lerp(-122, 122, clamp(rpm / rev)), lerp(-52, 52, clamp(fuel)), lerp(-52, 52, clamp(warm))].forEach((a, i) => { const t = this.needles[i]; t.parent.visible = on; t.rotation.z = -a * Math.PI / 180; }); }
   exits() { return this.px ||= this.pk0 ? tails(this.pk0).map(q => [q.x, q.y, q.z + .02]) : []; } // where the exhaust comes out
   // front doors: side 0 left, 1 right; a in radians. The body in one piece is swapped for the cut pieces only while a door is open
   door(side, a) {

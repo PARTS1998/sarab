@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>سراب</title>
-<meta name="claude:search" content="لعبة عالم مفتوح ثلاثية الأبعاد بالعربي: اللاعب بثوب وشماغ يمشي ويسوق أربع عشرة سيارة ودراجة وسيكل وطرّاد ويركب جمل، بمدينة على البحر وجزر وجبل وصحرا وديرة قديمة. فيها شغل تكسي وتوصيل، ومحل قطع غيار بموظفين، ومعرض مستعمل، وساحة تفحيط، وصيد سمك، ومحلات سلاح وملابس، وبيوت وجراج وجوال. Arabic open-world 3D driving game with cars, bikes, boats, camels, jobs, shops, drifting, fishing, houses and a phone.">
+<meta name="claude:search" content="لعبة عالم مفتوح ثلاثية الأبعاد بالعربي: اللاعب بثوب وشماغ يمشي ويسوق خمس عشرة سيارة ودراجة وسيكل وطرّاد ويركب جمل، بمدينة على البحر وجزر وجبل وصحرا وديرة قديمة. فيها شغل تكسي وتوصيل، ومحل قطع غيار بموظفين، ومعرض مستعمل، وساحة تفحيط، وصيد سمك، ومحلات سلاح وملابس، وبيوت وجراج وجوال. Arabic open-world 3D driving game with cars, bikes, boats, camels, jobs, shops, drifting, fishing, houses and a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700;800&display=swap">
@@ -93,6 +93,15 @@
 
   <div id="turn" hidden><p>اللعبة أحلى بالعرض. لف الجوال، أو</p><button class="main" data-a="rotate">لف الشاشة من هون</button><button class="ghost" data-a="norotate">خليها هيك</button></div>
 </div>
+<script>
+// a browser that still holds files of the last version would mix old and new ones: fetch them all afresh, once, and start again
+addEventListener('error', async e => {
+  if (window.sarab || !/export|import|binding|module/i.test(e.message || '')) return;
+  try { if (sessionStorage.getItem('sarab-fresh')) return; sessionStorage.setItem('sarab-fresh', '1'); } catch { return; }
+  const L = performance.getEntriesByType('resource').map(q => q.name).filter(n => n.startsWith(new URL('.', location.href).href) && /\.js(\?|$)/.test(n));
+  await Promise.all(L.map(u => fetch(u, { cache: 'reload' }).catch(() => 0))); location.reload();
+});
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
