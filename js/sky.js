@@ -165,7 +165,7 @@ export const Sky = {
   publish() { const [a, b] = this.ab, w = this.wind; G.uDomeT.value.set(w.x - this.ref[a].x, w.y - this.ref[a].y, w.x - this.ref[b].x, w.y - this.ref[b].y); G.uCloud.value.set(clamp(this.cover), lerp(.62, .25, this.dark) * smooth(.02, .16, G.uSunDir.value.y), w.x, w.y); const m = this.mesh.material.uniforms, s = this.sunC, k = smooth(-.03, .0, this.sun.y) * 260 * (1 - this.dark); m.uDisc.value.set(s.x * k, s.y * k, s.z * k); m.uMdisc.value.set(.30, .31, .33).multiplyScalar(lerp(1, .5, 1 - this.night)); m.uStars.value = this.night * (1 - this.dark * .9); },
   update(dt, fr) {
     this.time = (this.time + dt * this.speed / 60) % 24; this.cover = lerp(this.cover, this.coverT, 1 - Math.exp(-dt * .35)); this.dark = lerp(this.dark, this.darkT, 1 - Math.exp(-dt * .35)); const wv = 14 * (1 + this.dark); this.wind.x += G.uWind.value.x * wv * dt; this.wind.y += G.uWind.value.y * wv * dt;
-    this.dirs(); this.light(); if (fr % 12 === 0) this.ambient(); if (fr % 3 === 0) this.drawLUT(); this.exposure = lerp(this.exposure, this.exposureT, 1 - Math.exp(-dt * 1.6));
+    this.dirs(); this.light(); if (fr % 12 === 0) this.ambient(); if (fr % 6 === 0) this.drawLUT(); this.exposure = lerp(this.exposure, this.exposureT, 1 - Math.exp(-dt * 1.6));
     const n = this.tiles(), nx = [0, 1, 2].find(i => !this.ab.includes(i)); if (this.tile === 0) { this.next = nx; this.cloudParams(this.next); } this.drawTile(this.next, this.tile, n); this.tile++; G.uDome.value.z = Math.min(1, this.tile / (n + 8) * 1.02);
     if (this.tile >= n + 8) { const b = this.ab[1]; this.setDomes(b, this.next, 0); this.tile = 0; }
     if (fr % 4 === 0) { this.drawEnv(this.face); this.face = (this.face + 1) % 6; } this.publish();

@@ -5,7 +5,7 @@ import { drive } from './drive.js';
 const G9 = 9.81, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const S6 = [3.9, 2.35, 1.65, 1.27, 1.0, .82], S7 = [4.3, 2.65, 1.85, 1.41, 1.12, .91, .75], S8 = [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, .84, .67];
 export const SPECS = { // hub positions, wheel radius and footprint come from the car files
-  saloon: { n: 'أدهم', mass: 1395, power: 232e3, torque: 345, redline: 7200, idle: 780, gears: [4.21, 2.49, 1.66, 1.24, 1.0, .78], final: 3.23, drive: 'rwd', split: 0, cg: .50, k: 42e3, c: 4100, travel: .20, mu: 1.12, cd: .68, cl: .06, steer: .64, cyl: 6, top: 250 },
+  saloon: { n: 'E36', mass: 1395, power: 232e3, torque: 345, redline: 7200, idle: 780, gears: [4.21, 2.49, 1.66, 1.24, 1.0, .78], final: 3.23, drive: 'rwd', split: 0, cg: .50, k: 42e3, c: 4100, travel: .20, mu: 1.12, cd: .68, cl: .06, steer: .64, cyl: 6, top: 250 },
   classic: { n: 'فخر', mass: 1450, power: 215e3, torque: 440, redline: 5900, idle: 680, gears: [3.35, 1.93, 1.29, 1.0, .68], final: 3.08, drive: 'rwd', split: 0, cg: .50, k: 40e3, c: 3900, travel: .20, mu: 1.05, cd: .72, cl: .04, steer: .64, cyl: 8, top: 230 },
   pickup: { n: 'شقردي', tall: 1, mass: 1890, power: 178e3, torque: 400, redline: 5700, idle: 680, gears: [3.52, 2.04, 1.40, 1.0, .72], final: 3.91, drive: 'awd', split: .40, cg: .68, k: 50e3, c: 5200, travel: .29, mu: 1.0, off: 1.30, cd: 1.05, cl: 0, steer: .62, cyl: 6, top: 185 },
   taxi: { n: 'أجرة', mass: 1430, power: 150e3, torque: 290, redline: 6500, idle: 740, gears: [4.21, 2.49, 1.66, 1.24, 1.0, .78], final: 3.46, drive: 'rwd', split: 0, cg: .50, k: 42e3, c: 4100, travel: .20, mu: 1.08, cd: .70, cl: .05, steer: .64, cyl: 4, top: 210 },

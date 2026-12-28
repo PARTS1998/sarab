@@ -1,13 +1,12 @@
 // The voice of every car. The loops are made by bake/sound from a model of that very engine (its cylinders, firing order, pipes and silencers);
 // here they turn in step with each other, so the ear hears one engine whatever the revs and the foot do.
-import { loadPNG, clamp, lerp, smooth, damp } from './core.js';
+import { loadVoice, clamp, lerp, smooth, damp } from './core.js';
 
 const cache = new Map(), LOUD = 2.6;
 function voice(c, id) {
   if (cache.has(id)) { const v = cache.get(id); cache.delete(id); cache.set(id, v); return v; }
   const job = (async () => {
-    const { data } = await loadPNG('e_' + id + '.png'), hl = new DataView(data.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + hl))), o = { ...H, L: [[], []], pops: [] }; let p = 4 + hl;
-    for (const [l, r, n, k, s] of H.a) { const b = c.createBuffer(1, n, H.sr), f = b.getChannelData(0); let x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const d = data[p + i] << 24 >> 24, v = k === 3 ? d + 3 * (x - y) + z : d + 2 * x - y; z = y; y = x; x = v; f[i] = v * s; } p += n; if (l < 2) o.L[l].push({ b, r }); else if (l === 2) o.start = b; else o.pops.push(b); } return o; })();
+    const { H, L } = await loadVoice('e_' + id + '.png'), o = { ...H, L: [[], []], pops: [] }; for (const [l, r, f] of L) { const b = c.createBuffer(1, f.length, H.sr); b.copyToChannel(f, 0); if (l < 2) o.L[l].push({ b, r }); else if (l === 2) o.start = b; else o.pops.push(b); } return o; })();
   cache.set(id, job); job.catch(() => cache.delete(id)); while (cache.size > 4) cache.delete(cache.keys().next().value); return job;
 }
 export const Motor = {
@@ -23,7 +22,7 @@ export const Motor = {
     this.o = o; if (!this.on) { this.want = [id, o]; return; } if (this.id === id && this.now) return; this.id = id; if (!id) { this.stop(); return; } let v; try { v = await voice(this.c, id); } catch { return; } if (this.id !== id) return; this.stop(); const c = this.c, t0 = c.currentTime + .05, R = this.rv = v.idle; this.ld = 0;
     const mk = ({ b, r }, i) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = R / r; g.gain.value = 0; s.connect(g); g.connect(this.bus); s.start(t0); return { s, g, r, i }; }; this.now = { v, L: v.L.map(l => l.map(mk)) }; this.ig = null; this.fresh = 1;
   },
-  async fx(c) { const { data } = await loadPNG('e_fx.png'), hl = new DataView(data.buffer).getUint32(0, true), [, , n, k, s] = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + hl))).a[0], b = c.createBuffer(1, n, 24000), f = b.getChannelData(0); let x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const d = data[4 + hl + i] << 24 >> 24, v = k === 3 ? d + 3 * (x - y) + z : d + 2 * x - y; z = y; y = x; x = v; f[i] = v * s; } return b; },
+  async fx(c) { const [, , f] = (await loadVoice('e_fx.png')).L[0], b = c.createBuffer(1, f.length, 24000); b.copyToChannel(f, 0); return b; },
   stop() { if (!this.now) return; const t = this.c.currentTime; for (const l of this.now.L) for (const e of l) { e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .04); e.s.stop(t + .3); } if (this.ig) { this.ig.g.gain.setTargetAtTime(0, t, .05); this.ig = null; } this.now = null; },
   // key, starter, first beats
   ignite() { const v = this.now.v, c = this.c, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(); if (!v.start) return; s.buffer = v.start; g.gain.value = this.o.ev ? .8 : 1; s.connect(g); g.connect(this.bus); s.start(t + .02); this.ig = { t, g, cr: v.cr }; },

@@ -7,7 +7,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 uniform vec2 uJit; uniform float uBias, uDamp, uTime, uWet, uRain, uNight, uLamp, uEnvLod;
 uniform vec3 uCam, uSunDir, uSunCol, uSH[9];
-uniform vec4 uFog, uDust, uCloud, uShadow, uShT, uDome, uDomeT, uCityCar, uClip;
+uniform vec4 uFog, uDust, uCloud, uShadow, uShT, uDome, uDomeT, uCityCar;
 uniform vec2 uWind;
 uniform mat4 uShM[3];
 uniform vec4 uHeadP[2], uHeadD[2]; uniform vec3 uHeadC;
@@ -25,8 +25,9 @@ export const FRAG = /* glsl */`
 uniform sampler2D tSky, tDomeA, tDomeB, tHorizon, tWeather, tLampMap;
 uniform sampler2DShadow tShadow;
 uniform samplerCube tEnv; uniform vec4 uLM;
-uniform sampler2D tRefl; uniform vec4 uRefl; uniform vec2 uRes;
-vec2 reflUV(vec2 o){ vec2 s=gl_FragCoord.xy/uRes; return clamp(vec2(1.-s.x,s.y)+o,vec2(.002),vec2(.998)); }
+uniform sampler2D tRefl; uniform vec4 uRefl; uniform vec2 uRes; uniform mat4 uReflM;
+// where a point of the mirroring ground is found in the mirror picture, which may be a frame old
+vec2 reflUV(vec3 P,vec2 o){ vec4 q=uReflM*vec4(P.x,2.*uRefl.y-P.y,P.z,1.); return clamp(q.xy/q.w*.5+.5+o,vec2(.002),vec2(.998)); }
 float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p+uJit,vec2(.06711056,.00583715)))); }
 vec2 skyUV(vec3 d){ float e=asin(clamp(d.y,-1.,1.)); return vec2(atan(d.z,d.x)*.15915494+.5,.5+.5*sign(e)*sqrt(abs(e)*.63661977)); }
@@ -51,7 +52,11 @@ float shadowMap(vec3 P,vec3 N){
       #else
       float a=ign(gl_FragCoord.xy)*6.2831; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); float k=i==0?1.7:1.25;
       const vec2 D[8]=vec2[8](vec2(.36,.0),vec2(-.32,.42),vec2(.05,-.66),vec2(.46,.62),vec2(-.86,-.12),vec2(.80,-.48),vec2(-.14,.98),vec2(-.62,-.76));
+      #if PCF==1
+      for(int j=0;j<5;j++) s+=shTap(c+R*D[j]*px*k,z); s*=.2;
+      #else
       for(int j=0;j<8;j++) s+=shTap(c+R*D[j]*px*k,z); s*=.125;
+      #endif
       #endif
       if(i==CASC-1) s=mix(s,1.,smoothstep(.40,.488,m));
       return s;

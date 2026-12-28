@@ -1,8 +1,8 @@
 // The city: streets, pavements, buildings with windows you can see into, shop signs, mosque, landmark tower and seafront.
 import { Estate } from './estate.js';
-import { THREE, G, Q, TAU, clamp, lerp, smooth, rng, hash2, frame } from './core.js';
+import { THREE, G, Q, TAU, clamp, lerp, smooth, rng, hash2, frame, split } from './core.js';
 import { mat, depthMat } from './glsl.js';
-import { CITY, Mesh, Roads, getPropMat, getPropDepth, PROP_VS } from './roads.js';
+import { CITY, Mesh, Roads, getPropMat, getPropDepth, PROP_VS, PROP_FS } from './roads.js';
 import { Terrain } from './terrain.js';
 import { Street } from './street.js';
 
@@ -21,7 +21,7 @@ in vec3 vP,vN; in vec4 vU; uniform sampler2D tWear; uniform sampler2DArray tDet,
 vec3 dn(vec4 t){ vec2 n=t.xy*2.-1.; return vec3(n,sqrt(max(0.,1.-dot(n,n)))); }
 float ln(float x,float w,float aa){ return smoothstep(w*.5+aa,w*.5-aa,abs(x))*min(1.,w/(aa*1.6)+.12); }
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard; vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); vec4 w1=texture(tWear,vP.xz/32.),w2=texture(tWear,vP.xz/187.+.37); vec3 alb; float r; vec3 n; float mark=0.,road=0.; float kind=vU.z; float wetS=max(uWet,uDamp*mix(.55,1.,smoothstep(.35,.65,w2.g)));
+   vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); vec4 w1=texture(tWear,vP.xz/32.),w2=texture(tWear,vP.xz/187.+.37); vec3 alb; float r; vec3 n; float mark=0.,road=0.; float kind=vU.z; float wetS=max(uWet,uDamp*mix(.55,1.,smoothstep(.35,.65,w2.g)));
   if(kind<.5){ road=1.; // carriageway
     vec2 f=mod(vP.xz-vec2(${CITY.ox}.,${CITY.oz}.)+${CITY.p / 2}.,${CITY.p}.)-${CITY.p / 2}.; vec2 af=abs(f); bool ns=af.x<af.y; float u=ns?f.x:f.y,v=ns?vP.z:vP.x,c=ns?af.y:af.x; float au=abs(u); float aau=fwidth(ns?vP.x:vP.z)*.8+.003,aav=fwidth(v)*.8+.004;
     vec3 as=mix(texture(tDet,vec3(vP.xz/1.7,4.)).rgb,texture(tDet,vec3(mat2(.80,-.60,.60,.80)*vP.xz/4.7+.37,4.)).rgb,.35+.35*smoothstep(8.,45.,dist)); vec4 an=texture(tDetN,vec3(vP.xz/1.7,4.)); float lane=abs(abs(au-3.85)-1.9); float tone=mix(.80,1.25,w2.g)*mix(.86,1.16,w1.g); vec2 pid=floor(vP.xz/vec2(9.,14.)); tone*=mix(1.,.76,step(.90,h21(pid))); tone*=1.-.15*exp(-pow((lane-.82)/.30,2.)); alb=as*tone*.95; r=.80; n=dn(an)*vec3(.44,.44,1.); float cr=smoothstep(.3,.8,w1.r); alb*=1.-.5*cr;
@@ -43,7 +43,7 @@ void main(){
   // without a real mirror the street borrows the last finished picture: looks up where the mirrored ray would meet the houses
   if(uRefl.w>.5&&wetS>.02&&N.y>.5){ vec3 Rm=reflect(-V,normalize(mix(N,Nn,.30))); Rm.y=max(abs(Rm.y),.01); vec4 q=projectionMatrix*(viewMatrix*vec4(vP+Rm*24.,1.)); if(q.w>.5){ vec2 s=q.xy/q.w*.5+.5; float e=smoothstep(0.,.06,s.x)*smoothstep(1.,.94,s.x)*smoothstep(1.,.86,s.y)*smoothstep(0.,.1,s.y); if(e>.01){ float j=ign(gl_FragCoord.xy),sp=mix(.10,.004,pud),w=0.; vec3 rf=vec3(0); for(int i=0;i<4;i++){ float t=(float(i)+j)*.5-1.,k=exp(-t*t*2.2); vec3 a=min(textureLod(tRefl,s+vec2(t*sp*.05,t*abs(t)*sp),0.).rgb,vec3(20.)); k/=1.+lum(a)*uLamp*.05; rf+=a*k; w+=k; } float fr=.03+.97*pow(1.-sat(dot(V,normalize(mix(Nn,N,.6)))),5.); c=mix(c,rf/w,fr*wetS*e*mix(.70,.95,pud)); } } }
   #endif
-  if(uRefl.x>.5&&wetS>.02){ vec2 no=Nn.xz*vec2(.06,.10),sc=reflUV(no); float fr=.03+.97*pow(1.-sat(dot(V,normalize(mix(Nn,N,.6)))),5.); float wt=wetS*smoothstep(1.2,.3,abs(vP.y-uRefl.y)); vec3 rf;
+  if(uRefl.x>.5&&wetS>.02){ vec2 no=Nn.xz*vec2(.06,.10),sc=reflUV(vP,no); float fr=.03+.97*pow(1.-sat(dot(V,normalize(mix(Nn,N,.6)))),5.); float wt=wetS*smoothstep(1.2,.3,abs(vP.y-uRefl.y)); vec3 rf;
     #if TIER>1
     { float j=ign(gl_FragCoord.xy),sp=mix(.15,.004,pud),w=0.; rf=vec3(0); for(int i=0;i<6;i++){ float t=(float(i)+j)/3.-1.,k=exp(-t*t*2.4); vec3 q=textureLod(tRefl,clamp(sc+vec2(t*sp*.045,t*abs(t)*sp),vec2(.002),vec2(.998)),mix(1.7,.2,pud)).rgb; k/=1.+lum(q)*uLamp*.02; rf+=q*k; w+=k; } rf/=w; }
     #else
@@ -62,7 +62,7 @@ vec3 skyline(vec3 R){ vec3 s=R.y>.0?skyAt(R):skyLow(vec3(R.x,.01,R.z)); float a=
   return s; }
 vec3 tone(float s){ int i=int(s*8.); return i==0?vec3(.70,.60,.44):i==1?vec3(.76,.73,.66):i==2?vec3(.62,.48,.33):i==3?vec3(.71,.55,.36):i==4?vec3(.64,.46,.37):i==5?vec3(.55,.56,.49):i==6?vec3(.74,.67,.55):vec3(.52,.50,.47); }
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard;
+  
   vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); float st=floor(vU.z+.01),var=fract(vU.z+.01),seed=floor(vU.w*1024.+.5)/1024.; vec3 alb,em=vec3(0); float r=.8,ao=1.,mt=0.; vec4 w1=texture(tWear,vec2(vU.x*.11+seed,vP.y/40.));
   gHi=smoothstep(17.,5.,vP.y-5.);
   if(st>8.5){ // roofs and plant
@@ -119,7 +119,7 @@ void main(){
   float s=sunVis(vP,N); vec3 c=lit(vP,N,V,alb,r,0.,.85,s,1.); o_=vec4(applyFog(c,vP),1.);
 }`;
 
-const SIGN_FS = 'in vec3 vP,vN; in vec4 vU; uniform sampler2D tSigns; void main(){ if(dot(vec4(vP,1.),uClip)<0.) discard; vec3 V=normalize(uCam-vP),N=normalize(vN); if(!gl_FrontFacing){ o_=vec4(applyFog(lit(vP,-N,V,vec3(.3),.5,.6,1.,sunVis(vP,-N),1.),vP),1.); return; } vec3 s=texture(tSigns,vU.xy).rgb; vec3 c=lit(vP,N,V,s*.9,.45,0.,1.,sunVis(vP,N),1.); if(uHeadD[0].w>0.){ vec3 q=vP-uHeadP[0].xyz; float z=dot(q,uHeadD[0].xyz); if(z>2.) c+=s*uHeadD[0].w*.05/(1.+z*z*.0006)*smoothstep(.35,.0,length(cross(q,uHeadD[0].xyz))/z); } o_=vec4(applyFog(c,vP),1.); }';
+const SIGN_FS = 'in vec3 vP,vN; in vec4 vU; uniform sampler2D tSigns; void main(){  vec3 V=normalize(uCam-vP),N=normalize(vN); if(!gl_FrontFacing){ o_=vec4(applyFog(lit(vP,-N,V,vec3(.3),.5,.6,1.,sunVis(vP,-N),1.),vP),1.); return; } vec3 s=texture(tSigns,vU.xy).rgb; vec3 c=lit(vP,N,V,s*.9,.45,0.,1.,sunVis(vP,N),1.); if(uHeadD[0].w>0.){ vec3 q=vP-uHeadP[0].xyz; float z=dot(q,uHeadD[0].xyz); if(z>2.) c+=s*uHeadD[0].w*.05/(1.+z*z*.0006)*smoothstep(.35,.0,length(cross(q,uHeadD[0].xyz))/z); } o_=vec4(applyFog(c,vP),1.); }';
 
 // ---------------------------------------------------------------- building shapes
 const rect = (cx, cz, w, d) => [[cx - w / 2, cz + d / 2], [cx + w / 2, cz + d / 2], [cx + w / 2, cz - d / 2], [cx - w / 2, cz - d / 2]];
@@ -162,7 +162,7 @@ export const City = {
     slab(CITY.x0, CITY.z0 - 7, CITY.ox - 8, CITY.z1 + 7, 1, .9); // promenade
     { const m = ck(CITY.ox + 5, 800).d; }
     this.skirt(g0); const gm = new THREE.Mesh(g0.geo(), sm); gm.layers.enable(2); gm.layers.enable(3); gm.renderOrder = 12; grp.add(gm);
-    this.chunks = []; for (const [k, c] of chunks) { if (!c.m.k) continue; const g = c.m.geo(), o = new THREE.Mesh(g, fm); o.layers.enable(2); o.layers.enable(3); o.renderOrder = 5; grp.add(o); shadow.add(new THREE.Mesh(g, sd)); let d = null; if (c.d.k) { d = new THREE.Mesh(c.d.geo(), fm); d.renderOrder = 6; grp.add(d); if (Q.casc > 2) shadow.add(new THREE.Mesh(d.geometry, sd), [0, 1]); } this.chunks.push({ o, d, c: g.boundingSphere.center }); await frame(); }
+    this.chunks = []; for (const [k, c] of chunks) { if (!c.m.k) continue; const g = c.m.geo(), o = new THREE.Mesh(g, fm); o.layers.enable(2); o.layers.enable(3); o.renderOrder = 5; grp.add(o); shadow.still(new THREE.Mesh(g, sd), [0, 1], 120); shadow.still(new THREE.Mesh(g, sd), [2], 1e5); let d = null; if (c.d.k) { d = new THREE.Mesh(c.d.geo(), fm); d.renderOrder = 6; grp.add(d); if (Q.casc > 2) shadow.still(new THREE.Mesh(d.geometry, sd), [0, 1], 120); } this.chunks.push({ o, d, c: g.boundingSphere.center }); await frame(); }
     this.seafront(grp, shadow, R); this.streetLamps(); this.gantries(grp, shadow); return grp;
   },
   tower(C, cx, cz, w, d, y, H, R) {
@@ -202,10 +202,10 @@ export const City = {
     // observation wheel
     const wx = -2214, wz = 700, wr = 40, wy = 47, gy = Terrain.height(wx, wz) - 2; this.wheel = new THREE.Group(); this.wheel.position.set(wx, wy, wz); const w = new Mesh(); for (const sx of [-1.6, 1.6]) { const ring = [], in_ = []; for (let k = 0; k <= 48; k++) { const a = k / 48 * TAU; ring.push([sx, Math.sin(a) * wr, Math.cos(a) * wr]); in_.push([sx, Math.sin(a) * (wr - 3), Math.cos(a) * (wr - 3)]); } w.tube(ring, .32, 5, 5); w.tube(in_, .16, 4, 2); } for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, c = Math.cos(a), s = Math.sin(a); for (const sx of [-1.6, 1.6]) w.tube([[sx * .4, s * 2, c * 2], [sx, s * wr, c * wr]], .09, 4, 5); w.tube([[-1.6, s * wr, c * wr], [1.6, s * wr, c * wr]], .12, 4, 2); } lathe(w, 0, 0, 0, [[.01, -2.2], [2.2, -2.2], [2.2, 2.2], [.01, 2.2]], 12, 2, 0); const wm = new THREE.Mesh(w.geo(), getPropMat()); wm.layers.enable(3); this.wheel.add(wm); grp.add(this.wheel);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.tube([[wx + sx * 6, gy, wz + sz * 20], [wx + sx * 2.6, wy, wz]], [.9, .6], 8, 2); m.box(wx, gy + 1.2, wz, 9, 1.6, 23, 0, 0); this.solid(wx, wz, 16, 46, 20); this.wheelShadow = null;
-    const cab = new Mesh(); lathe(cab, 0, -1.6, 0, [[.01, -1.5], [1.35, -1.2], [1.5, 0], [1.35, 1.2], [.01, 1.5]], 10, 10, 0); const cg = cab.geo(); this.cabins = []; for (let k = 0; k < 24; k++) { const o = new THREE.Mesh(cg, getPropMat()); this.cabins.push(o); grp.add(o); }
+    const cab = new Mesh(); lathe(cab, 0, -1.6, 0, [[.01, -1.5], [1.35, -1.2], [1.5, 0], [1.35, 1.2], [.01, 1.5]], 10, 10, 0); const cg = cab.geo(), ci = new THREE.InstancedBufferGeometry(); for (const k in cg.attributes) ci.setAttribute(k, cg.attributes[k]); ci.setIndex(cg.index); ci.setAttribute('iK', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: 24 }, (_, k) => k / 24 * TAU)), 1)); ci.instanceCount = 24; ci.boundingSphere = new THREE.Sphere(new THREE.Vector3(wx, wy, wz), wr + 5); this.turnU = { value: new THREE.Vector4(wx, wy, wz, 0) }; grp.add(new THREE.Mesh(ci, mat({ name: 'cabin', vs: 'in vec3 position,normal; in vec4 uv; in float iK; uniform vec4 uTurn; out vec3 vP,vN; out vec4 vU; void main(){ float q=iK+uTurn.w; vP=position+uTurn.xyz+vec3(0.,sin(q),cos(q))*40.; vN=normal; vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }', fs: PROP_FS, side: THREE.DoubleSide, uniforms: { uTurn: this.turnU } })));
     // marina
     for (let k = 0; k < 5; k++) { const px = -2090 + k * 58; m.box(px, .7, 196, 1.4, .25, 30, 0, 0); for (let q = 0; q < 6; q++) m.tube([[px + 1.2, -4, 170 + q * 10], [px + 1.2, 1.9, 170 + q * 10]], .16, 6, 2); for (let q = 0; q < 5; q++) for (const sd of [-1, 1]) if (R() < .8) this.yacht(m, px + sd * 8.5, 173 + q * 11.5 + R() * 2, sd > 0 ? 0 : Math.PI, .75 + R() * .55); }
-    const o = new THREE.Mesh(m.geo(), getPropMat()); o.layers.enable(3); grp.add(o); shadow.add(new THREE.Mesh(o.geometry, getPropDepth())); this.lighthouse(grp, shadow);
+    const o = new THREE.Mesh(m.geo(), getPropMat()); o.layers.enable(3); grp.add(...split(o, 420)); shadow.still(new THREE.Mesh(o.geometry, getPropDepth()), [0, 1, 2], 200); this.lighthouse(grp, shadow);
   },
   yacht(m, x, z, yaw, s) { const c = Math.cos(yaw), q = Math.sin(yaw), P = (a, b) => [x + (a * c + b * q) * s, z + (-a * q + b * c) * s]; const sec = [[-6, 1.7, .9], [-3, 1.9, 1.0], [1, 1.85, 1.15], [4.5, 1.2, 1.45], [7.2, .05, 1.8]]; let prev = null; for (const [a, w, h] of sec) { const ring = [[-w * .55, -.5], [-w, h * .55], [-w * 1.02, h], [w * 1.02, h], [w, h * .55], [w * .55, -.5]].map(([b, y]) => { const p = P(a, b); return m.v(p[0], y * s, p[1], Math.sign(b) * q * .9, y > h * .9 ? .8 : .1, Math.sign(b) * c * .9, 0, 0, 10, 0); }); if (prev) for (let k = 0; k < 5; k++) m.q(prev[k], ring[k], ring[k + 1], prev[k + 1]); prev = ring; } const a = P(-1.5, 0), b = P(-1.2, 0); m.box(a[0], 1.75 * s, a[1], 3 * s, .62 * s, 1.35 * s, yaw, 10, { taper: .88 }); m.box(a[0], 1.85 * s, a[1], 3.05 * s, .24 * s, 1.38 * s, yaw, 3); m.box(b[0], 2.75 * s, b[1], 1.9 * s, .4 * s, 1.1 * s, yaw, 10, { taper: .8 }); m.tube([[b[0], 3 * s, b[1]], [b[0], 5.4 * s, b[1]]], .05 * s, 4, 2); },
   lighthouse(grp, shadow) { const x = -2470, z = -505, y = Terrain.height(x, z) - .5, m = new Mesh(); lathe(m, x, y, z, [[4.6, 0], [4.4, 2], [3.4, 2.2], [2.3, 26], [3.4, 26.6], [3.4, 27.4], [1.8, 27.5]], 20, 4, 0); lathe(m, x, y + 27.5, z, [[1.6, 0], [1.6, 3.2]], 14, 8, 0); lathe(m, x, y + 30.7, z, [[2.1, 0], [1.6, 1.2], [.02, 2.4]], 14, 4, 0); const o = new THREE.Mesh(m.geo(), getPropMat()); o.layers.enable(3); grp.add(o); shadow.add(new THREE.Mesh(o.geometry, getPropDepth())); this.solid(x, z, 8, 8, 60); this.light = [x, y + 29.2, z]; },
@@ -213,7 +213,7 @@ export const City = {
   gantries(grp, shadow) { // green direction signs above the highway
     const m = new Mesh(), s = new Mesh(), H = Roads.list[0], P = Roads.list[1]; const put = (r, at, ids, back) => { const c = Roads.at(r, at), nx = -c.tz, nz = c.tx, W = r.w + 1.7, yaw = Math.atan2(-c.tz, c.tx) + Math.PI / 2; for (const sd of [-1, 1]) m.box(c.x + nx * sd * W, c.y + 3.6, c.z + nz * sd * W, .17, 3.7, .17, yaw, 1); for (const h of [6.3, 7.2]) m.tube([[c.x - nx * W, c.y + h, c.z - nz * W], [c.x + nx * W, c.y + h, c.z + nz * W]], .11, 5, 1); for (const [k, id] of ids.entries()) { const w = 2.5, h = 1.25, side = ids.length > 1 ? (k ? 1 : -1) * 2.9 : 0, dir = back ? -1 : 1, u0 = (dir > 0 ? r.w / 2 : -r.w / 2) + side * dir, fx = -c.tx * dir, fz = -c.tz * dir, rx = nx * dir, rz = nz * dir, X = c.x + nx * u0 + fx * .2, Z = c.z + nz * u0 + fz * .2, Y = c.y + 6.9, U = (id % 2) * .5, Vv = .5 + (id >> 1) * .125; const q = [[-w, -h, U, Vv + .125], [w, -h, U + .5, Vv + .125], [w, h, U + .5, Vv], [-w, h, U, Vv]].map(([a, b, u, v]) => s.v(X + rx * a, Y + b, Z + rz * a, fx, 0, fz, u, v, 0, 0)); s.q(q[0], q[1], q[2], q[3]); } for (const sd of [-1, 1]) this.solids.push({ x: c.x + nx * sd * W, z: c.z + nz * sd * W, r: .3 }); };
     put(H, 760, [2, 3]); put(H, 1650, [2]); put(H, 2560, [2, 3]); put(H, 4600, [1, 3]); put(H, 820, [4, 7], 1); put(H, 5400, [1], 1); put(H, 9300, [5, 0]); put(H, 11400, [0]); put(H, 12700, [0, 7]); put(H, 12900, [3, 5], 1); put(P, 300, [1]); put(P, 4300, [6]);
-    const a = new THREE.Mesh(m.geo(), getPropMat()), b = new THREE.Mesh(s.geo(), mat({ name: 'sign', vs: PROP_VS, fs: SIGN_FS, uniforms: { tSigns: this.tSigns }, side: THREE.DoubleSide })); grp.add(a, b); shadow.add(new THREE.Mesh(a.geometry, getPropDepth()));
+    const a = new THREE.Mesh(m.geo(), getPropMat()), b = new THREE.Mesh(s.geo(), mat({ name: 'sign', vs: PROP_VS, fs: SIGN_FS, uniforms: { tSigns: this.tSigns }, side: THREE.DoubleSide })); grp.add(...split(a, 1500), b); shadow.still(new THREE.Mesh(a.geometry, getPropDepth()), [0, 1, 2], 400);
   },
-  update(t, cam) { if (this.wheel) { const a = t * .035; this.wheel.rotation.x = -a; this.cabins.forEach((c, k) => { const q = k / 24 * TAU + a, p = this.wheel.position; c.position.set(p.x, p.y + Math.sin(q) * 40, p.z + Math.cos(q) * 40); }); } if (this.chunks) for (const c of this.chunks) if (c.d) c.d.visible = Math.hypot(c.c.x - cam.x, c.c.z - cam.z) < (Q.name === 'low' ? 300 : 520); },
+  update(t, cam) { if (this.wheel) { const a = t * .035; this.wheel.rotation.x = -a; this.turnU.value.w = a % TAU; } if (this.chunks) for (const c of this.chunks) if (c.d) c.d.visible = Math.hypot(c.c.x - cam.x, c.c.z - cam.z) < (Q.name === 'low' ? 300 : 520); },
 };

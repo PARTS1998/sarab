@@ -47,9 +47,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 == Cars ==
-All three works are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+All four works are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 They were modified for this game: simplified meshes, new paint and materials,
 new interiors, opening doors, mirrors and number plates.
+
+"BMW 3-Series E36 [Street]" by Black Snow (the E36; engine, badges and maker's
+marks left out, new gauges, radio, plates, tyres and lamps)
+https://sketchfab.com/3d-models/bmw-3-series-e36-street-13d0a12ecda04317b96ce1e618300412
 
 "Generic Sport Coupé Car" by MMC Works (Márcio Meireles)
 https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882

@@ -41,7 +41,7 @@ const VS = 'in vec3 position; in vec4 normal,aC,aM; in vec2 uv; out vec3 vP,vN; 
 const FS = /* glsl */`
 in vec3 vP,vN; in vec2 vU; in vec4 vC; flat in vec4 vM; uniform sampler2DArray tDet,tDetN; uniform sampler2D tArt,tWear; uniform float uId; uniform vec4 uGlow;
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard; int k=int(vM.x*255.+.5); vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 N0=N; vec3 alb=vC.rgb*vC.rgb; float r=vM.y,mt=vM.z,gl=vM.w*8.,sp=1.,ao=vC.a; vec3 em=alb*gl; vec3 an=abs(N); vec2 q=an.y>.6?vP.xz:an.x>an.z?vP.zy:vP.xy;
+   int k=int(vM.x*255.+.5); vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 N0=N; vec3 alb=vC.rgb*vC.rgb; float r=vM.y,mt=vM.z,gl=vM.w*8.,sp=1.,ao=vC.a; vec3 em=alb*gl; vec3 an=abs(N); vec2 q=an.y>.6?vP.xz:an.x>an.z?vP.zy:vP.xy;
   float near=smoothstep(40.,8.,dist);
   if(k==1){ vec4 w=texture(tWear,q/3.1); vec2 n=texture(tDetN,vec3(q/1.9,5.)).xy-.5; alb*=mix(.93,1.05,w.g); N=normalize(N+(an.y>.6?vec3(n.x,0,n.y):an.x>an.z?vec3(0,n.y,n.x):vec3(n.x,n.y,0))*.35*near); sp=.6; }
   else if(k==2){ vec3 c=texture(tDet,vec3(q/2.6,5.)).rgb; alb*=c*3.0; vec2 n=texture(tDetN,vec3(q/2.6,5.)).xy-.5; N=normalize(N+(an.y>.6?vec3(n.x,0,n.y):an.x>an.z?vec3(0,n.y,n.x):vec3(n.x,n.y,0))*.6*near); }
@@ -67,7 +67,7 @@ export const blankArt = () => { const t = new THREE.DataTexture(new Uint8Array([
 export const thingMat = (o = {}) => mat({ name: 'thing', vs: VS, fs: FS, side: THREE.DoubleSide, uniforms: { tArt: o.art || blankArt(), uId: u(o.id ?? 1), uGlow: o.glow || u(new THREE.Vector4(1, 0, 0, 0)) } });
 export const thingDepth = () => depthMat('in vec3 position; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }');
 // clear panes: shop windows, showcases
-export const paneMat = () => mat({ name: 'pane', transparent: true, premult: true, side: THREE.DoubleSide, vs: VS, fs: 'in vec3 vP,vN; in vec2 vU; in vec4 vC; flat in vec4 vM; void main(){ if(dot(vec4(vP,1.),uClip)<0.) discard; vec3 V=normalize(uCam-vP),N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 R=reflect(-V,N); float f=.05+.95*pow(1.-sat(dot(N,V)),5.); vec3 H=normalize(V+uSunDir); vec3 c=(R.y>0.?skyAt(R):skyLow(R))*f*roomDim(vP+N*.4)+uSunCol*sunVis(vP,N)*min(pow(sat(dot(N,H)),3000.)*60.,60.)*f; float a=mix(vC.a*.18,1.,f*.6); o_=vec4(applyFog(c,vP)*1.,a); }' });
+export const paneMat = () => mat({ name: 'pane', transparent: true, premult: true, side: THREE.DoubleSide, vs: VS, fs: 'in vec3 vP,vN; in vec2 vU; in vec4 vC; flat in vec4 vM; void main(){  vec3 V=normalize(uCam-vP),N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 R=reflect(-V,N); float f=.05+.95*pow(1.-sat(dot(N,V)),5.); vec3 H=normalize(V+uSunDir); vec3 c=(R.y>0.?skyAt(R):skyLow(R))*f*roomDim(vP+N*.4)+uSunCol*sunVis(vP,N)*min(pow(sat(dot(N,H)),3000.)*60.,60.)*f; float a=mix(vC.a*.18,1.,f*.6); o_=vec4(applyFog(c,vP)*1.,a); }' });
 
 // ---------------------------------------------------------------- light inside rooms: the four nearest rooms are known to every material
 export const Rooms = {

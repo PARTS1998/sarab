@@ -19,7 +19,7 @@ const FS = /* glsl */`
 in vec3 vP; uniform sampler2D tNormal,tMacro,tSplat; uniform sampler2DArray tDet,tDetN; uniform vec4 uTun[2]; uniform vec4 uTunH;
 vec3 dn(vec4 t){ vec2 n=t.xy*2.-1.; return vec3(n,sqrt(max(0.,1.-dot(n,n)))); }
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard;
+  
   for(int i=0;i<2;i++){ vec2 a=uTun[i].xy,b=uTun[i].zw,e=b-a; float t=dot(vP.xz-a,e)/dot(e,e); if(t>0.&&t<1.){ float x=length(vP.xz-a-e*t); float y=vP.y-(i==0?mix(uTunH.x,uTunH.y,t):mix(uTunH.z,uTunH.w,t)); if(x<10.6&&y>-1.2&&y<8.6-max(0.,x-6.)*.9) discard; } }
   vec2 uv=vP.xz/${WORLD.toFixed(1)}+.5; vec3 V=uCam-vP; float dist=length(V); V/=dist; if(dist>14000.) discard;
   vec2 nx=texture(tNormal,uv).xy; vec3 N=normalize(vec3(-nx.x,1.,-nx.y)); vec4 sp=texture(tSplat,uv); vec3 macro=texture(tMacro,uv).rgb; macro*=macro*.96+.04;
@@ -95,10 +95,10 @@ export const Terrain = {
     // slopes for shading are computed once on the graphics card
     const hs = Q.name === 'low' ? 2 : 1, nt = target(HN / hs, HN / hs, { format: THREE.RGFormat, type: HALF_T, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
     runPass(pass(`uniform sampler2D tH; float h(ivec2 p){ return texelFetch(tH,clamp(p,ivec2(0),ivec2(${HN - 1})),0).r; } void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*${hs}; float a=h(p+ivec2(-1,-1)),b=h(p+ivec2(0,-1)),c=h(p+ivec2(1,-1)),d=h(p+ivec2(-1,0)),f=h(p+ivec2(1,0)),g=h(p+ivec2(-1,1)),i=h(p+ivec2(0,1)),j=h(p+ivec2(1,1)); o=vec4((c+2.*f+j-a-2.*d-g)/${(8 * HD).toFixed(1)},(g+2.*i+j-a-2.*b-c)/${(8 * HD).toFixed(1)},0.,1.); }`, { tH: { value: ht } }), nt); G.tNormal.value = nt.texture;
-    const mr = { wrap: THREE.MirroredRepeatWrapping, aniso: 8 }; G.tMacro.value = tex(this.macro, mr); G.tHorizon.value = tex(this.hz, mr); G.tWear.value = tex(this.wear, { aniso: 4 });
-    const cv = document.createElement('canvas'); cv.width = cv.height = SP; const cx = cv.getContext('2d', { willReadFrequently: true }); const rd = im => { cx.drawImage(im, 0, 0, SP, SP); return cx.getImageData(0, 0, SP, SP).data; }; const A = rd(this.splat), B = rd(this.ao), C = new Uint8Array(A); for (let i = 0; i < C.length; i += 4) C[i + 3] = B[i]; this.sp = C;
+    const mr = { wrap: THREE.MirroredRepeatWrapping, aniso: 4 }; G.tMacro.value = tex(this.macro, { ...mr, keep: true }); G.tHorizon.value = tex(this.hz, mr); G.tWear.value = tex(this.wear, { aniso: 4 });
+    const cv = document.createElement('canvas'); cv.width = cv.height = SP; const cx = cv.getContext('2d', { willReadFrequently: true }); const rd = im => { cx.drawImage(im, 0, 0, SP, SP); return cx.getImageData(0, 0, SP, SP).data; }; const A = rd(this.splat), B = rd(this.ao), C = new Uint8Array(A); for (let i = 0; i < C.length; i += 4) C[i + 3] = B[i]; this.sp = C; this.splat.close(); this.ao.close(); this.splat = this.ao = null;
     const st = new THREE.DataTexture(C, SP, SP, THREE.RGBAFormat); st.wrapS = st.wrapT = THREE.MirroredRepeatWrapping; st.minFilter = THREE.LinearMipmapLinearFilter; st.magFilter = THREE.LinearFilter; st.generateMipmaps = true; st.needsUpdate = true; G.tSplat.value = st;
-    G.tDet.value = texArray(this.det, true, 6); G.tDetN.value = texArray(this.detN, false, 4); this.det = this.detN = null;
+    G.tDet.value = texArray(this.det, true, Q.name === 'ultra' ? 6 : 4); G.tDetN.value = texArray(this.detN, false, Q.name === 'ultra' ? 4 : 2); this.det = this.detN = null;
     // height range of every 96 m tile, then of every parent
     const L = this.L = []; let c = WORLD / 96, mn = new Float32Array(c * c), mx = new Float32Array(c * c); for (let j = 0; j < c; j++) for (let i = 0; i < c; i++) { let a = 1e9, z = -1e9; for (let y = j * 32; y <= Math.min(HN - 1, j * 32 + 32); y += 2) for (let x = i * 32; x <= Math.min(HN - 1, i * 32 + 32); x += 2) { const v = H[y * HN + x]; if (v < a) a = v; if (v > z) z = v; } mn[j * c + i] = a - 2; mx[j * c + i] = z + 2; }
     L.push({ c, mn, mx }); while (c > 3) { const p = L[L.length - 1], d = c / 2, a = new Float32Array(d * d), z = new Float32Array(d * d); for (let j = 0; j < d; j++) for (let i = 0; i < d; i++) { const o = [j * 2 * c + i * 2, j * 2 * c + i * 2 + 1, (j * 2 + 1) * c + i * 2, (j * 2 + 1) * c + i * 2 + 1]; a[j * d + i] = Math.min(...o.map(k => p.mn[k])); z[j * d + i] = Math.max(...o.map(k => p.mx[k])); } L.push({ c: d, mn: a, mx: z }); c = d; }

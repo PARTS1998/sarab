@@ -1,23 +1,18 @@
 // People: skinned bodies with real clothes, blended movements, reaching arms, and a crowd drawn from one table of poses.
-import { THREE, G, Q, TAU, clamp, lerp, loadPNG, loadBitmap, texArray, renderer } from './core.js';
+import { THREE, G, Q, TAU, clamp, lerp, loadBody, loadMoves, loadBitmap, texArray, renderer } from './core.js';
 import { mat, depthMat } from './glsl.js';
 
 const NB = 53, B = {}; // bone numbers by name
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ---------------------------------------------------------------- files
-async function open(n) { const { data } = await loadPNG(n), hl = new DataView(data.buffer).getUint32(0, true); return { H: JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + hl))), at: (T, o, c) => new T(data.buffer.slice(4 + hl + o, 4 + hl + o + c * T.BYTES_PER_ELEMENT)) }; }
 let clips = null; const packs = {};
-export async function loadClips() {
-  if (clips) return clips; const { H, at } = await open('anims.png'); clips = {};
-  for (const [k, c] of Object.entries(H.clips)) { const n = c.n * NB * 4, b = at(Uint8Array, c.q, n * 2), q = new Float32Array(n); for (let j = 0; j < NB * 4; j++) { let a = 0; for (let f = 0; f < c.n; f++) { const i = j * c.n + f, z = b[i] | b[n + i] << 8; a += z & 1 ? -((z + 1) >> 1) : z >> 1; a = a << 16 >> 16; q[f * NB * 4 + j] = a / 32767; } } clips[k] = { n: c.n, T: c.T, loop: c.loop, v: c.v[2], q, r: at(Float32Array, c.r, c.n * 3) }; } return clips;
-}
+export const loadClips = async () => clips ||= await loadMoves('anims.png');
 export function loadOutfit(n, me = 0) { // me: the player's own head on the same clothes
   const id = me ? n + '*' : n; return packs[id] ||= (async () => {
-    const [{ H, at }, img, nrm, hc, hn] = await Promise.all([open((me ? 'me_' : 'p_') + n + '.png'), loadBitmap('t_' + n + '.webp'), loadBitmap('t_' + n + '_n.webp'), me ? loadBitmap('me.webp') : 0, me ? loadBitmap('me_n.webp') : 0]); const nv = H.nv, col = (T, o, k) => { const a = at(T, o, nv * k), r = new T(nv * k); for (let i = 0; i < nv; i++) for (let q = 0; q < k; q++) r[i * k + q] = a[q * nv + i]; return r; };
-    const p = col(Int16Array, H.p, 3), P = new Float32Array(nv * 3), o = col(Int8Array, H.n, 2), N = new Int8Array(nv * 4); for (let i = 0; i < nv * 3; i++) P[i] = p[i] / 16000; for (let i = 0; i < nv; i++) { let x = o[i * 2] / 127, y = o[i * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y), t = Math.max(-z, 0); x += x >= 0 ? -t : t; y += y >= 0 ? -t : t; const l = 127 / Math.hypot(x, y, z); N[i * 4] = x * l; N[i * 4 + 1] = y * l; N[i * 4 + 2] = z * l; }
-    const attr = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 4, true), uv: new THREE.BufferAttribute(col(Uint16Array, H.u, 2), 2, true), sI: new THREE.BufferAttribute(col(Uint8Array, H.j, 4), 4), sW: new THREE.BufferAttribute(col(Uint8Array, H.w, 4), 4, true), mid: new THREE.BufferAttribute(at(Uint8Array, H.m, nv), 1) }, idx = H.lods.map(([o, c]) => new THREE.BufferAttribute(at(Uint16Array, o, c), 1));
-    H.bones.forEach((b, i) => { B[b] = i; }); const cut = async b => { const s = b.width, k = Math.round(b.height / s), l = await Promise.all([0, 1, 2].map(i => createImageBitmap(b, 0, Math.min(i, k - 1) * s, s, s, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); return l; };
-    const [c3, n3] = await Promise.all([cut(img), cut(nrm)]); if (me) { if (n === 'jacket') { c3[2] = c3[1]; n3[2] = n3[1]; } c3[1] = hc; n3[1] = hn; } return { n, me, attr, idx, par: H.par, pos: new Float32Array(H.pos.flat()), bq: new Float32Array(H.bq.flat()), inv: at(Float32Array, H.inv, NB * 12), tex: { value: texArray(c3, false, 4) }, nrm: { value: texArray(n3, false, 2) } };
+    const [{ H, P, N, U, J, W, M, I, inv }, img, nrm, hc, hn] = await Promise.all([loadBody((me ? 'me_' : 'p_') + n + '.png'), loadBitmap('t_' + n + '.webp'), loadBitmap('t_' + n + '_n.webp'), me ? loadBitmap('me.webp') : 0, me ? loadBitmap('me_n.webp') : 0]);
+    const attr = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 4, true), uv: new THREE.BufferAttribute(U, 2, true), sI: new THREE.BufferAttribute(J, 4), sW: new THREE.BufferAttribute(W, 4, true), mid: new THREE.BufferAttribute(M, 1) }, idx = I.map(a => new THREE.BufferAttribute(a, 1));
+    H.bones.forEach((b, i) => { B[b] = i; }); const half = !me && Q.name !== 'ultra', cut = async b => { const s = b.width, k = Math.round(b.height / s), l = await Promise.all([0, 1, 2].map(i => createImageBitmap(b, 0, Math.min(i, k - 1) * s, s, s, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(half ? { resizeWidth: s >> 1, resizeHeight: s >> 1, resizeQuality: 'high' } : {}) }))); b.close(); return l; };
+    const [c3, n3] = await Promise.all([cut(img), cut(nrm)]); if (me) { if (n === 'jacket') { c3[2] = c3[1]; n3[2] = n3[1]; } c3[1] = hc; n3[1] = hn; } return { n, me, attr, idx, par: H.par, pos: new Float32Array(H.pos.flat()), bq: new Float32Array(H.bq.flat()), inv, tex: { value: texArray(c3, false, 4) }, nrm: { value: texArray(n3, false, 2) } };
   })().catch(e => { delete packs[id]; throw e; });
 }
 
@@ -38,7 +33,7 @@ const CVS = `in vec3 position; in vec4 normal,sI,sW,iA,iB,iC; in vec2 uv; in flo
 const FS = /* glsl */`
 in vec3 vP,vN; in vec2 vU; flat in float vI; flat in vec4 vT; uniform sampler2DArray tSkin,tSkinN; uniform vec4 uTB,uTK; uniform float uId,uHide,uIns,uShut;
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard; int l=int(vI+.5); if(uHide>.5&&(l>0||(uHide>1.5&&distance(vP,uCam)<.47))) discard;
+   int l=int(vI+.5); if(uHide>.5&&(l>0||(uHide>1.5&&distance(vP,uCam)<.47))) discard;
   vec4 t=texture(tSkin,vec3(vU,float(l))); float mk=clamp(t.a*2.-1.,0.,1.); vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   if(l==2&&HAIR>0&&mk<mix(.12,.75,fract(ign(gl_FragCoord.xy)+.21))) discard;
   vec3 alb=t.rgb*t.rgb; float L=dot(alb,vec3(.3,.6,.1)),sk=clamp((alb.r-alb.b)*9.-.25,0.,1.); float r=.86,sp=.45;

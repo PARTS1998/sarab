@@ -1,5 +1,5 @@
 // Highway, mountain pass and desert track: smooth ribbons with painted markings, rails, bridge, tunnel, lamps and signs.
-import { THREE, G, Q, TAU, HALF, clamp, lerp, smooth, rng, loadJSON, toGeo } from './core.js';
+import { THREE, G, Q, TAU, HALF, clamp, lerp, smooth, rng, loadJSON, toGeo, fuse } from './core.js';
 import { mat, depthMat } from './glsl.js';
 import { Terrain } from './terrain.js';
 
@@ -30,7 +30,7 @@ vec3 dn(vec4 t){ vec2 n=t.xy*2.-1.; return vec3(n,sqrt(max(0.,1.-dot(n,n)))); }
 float ln(float x,float w,float aa){ return smoothstep(w*.5+aa,w*.5-aa,abs(x))*min(1.,w/(aa*1.6)+.12); }
 float dash(float v,float on,float per,float aa){ float f=abs(fract(v/per)-.5)*per; return smoothstep(on*.5+aa,on*.5-aa,f); }
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard;
+  
   float u=vU.x,v=vU.y,kind=floor(vU.z+.01),curve=fract(vU.z+.01)*2.,ins=vU.w; vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN);
   float w=kind<.5?9.:kind<1.5?4.6:3.6; float au=abs(u); vec2 uv=vP.xz/9216.+.5;
   vec4 w1=texture(tWear,vP.xz/32.),w2=texture(tWear,vP.xz/187.+.37); vec4 sp=texture(tSplat,uv); vec3 mac=texture(tMacro,uv).rgb; mac*=mac; float brg=smoothstep(1.2,3.5,vP.y-texelFetch(tHeight,clamp(ivec2((vP.xz+4608.)/3.),0,3071),0).r),desert=sp.b*(1.-brg);
@@ -63,17 +63,17 @@ void main(){
   vec3 c=lit(vP,Nn,V,alb,rough,0.,ao*(1.-ins*.97),sun,1.+pud*.3);
   if(mark>.02&&uHeadD[0].w>0.){ vec3 q=vP-uHeadP[0].xyz; float z=dot(q,uHeadD[0].xyz); if(z>1.) c+=pcHead(q,z)*mark*vec3(1.,.97,.9); }
   if(ins>.01){ vec3 te=tunnelLight(u,0.,v,Nn); float a2=ao*mix(ao,1.,.35); c+=alb/PI*te*ins*a2+te*(.02+.25*pow(1.-sat(dot(V,N)),5.))*ins*.5*a2; }
-  if(uRefl.x>.5&&uWet>.02&&ins<.5){ vec2 sc=reflUV(Nn.xz*vec2(.06,.10)); float fr=.03+.97*pow(1.-sat(dot(V,normalize(mix(Nn,N,.6)))),5.); float wt=uWet*smoothstep(1.6,.4,abs(vP.y-uRefl.y)); vec3 rf=textureLod(tRefl,sc,mix(3.4,.4,pud)).rgb; c=mix(c,rf,fr*wt*mix(.62,.96,pud)); }
+  if(uRefl.x>.5&&uWet>.02&&ins<.5){ vec2 sc=reflUV(vP,Nn.xz*vec2(.06,.10)); float fr=.03+.97*pow(1.-sat(dot(V,normalize(mix(Nn,N,.6)))),5.); float wt=uWet*smoothstep(1.6,.4,abs(vP.y-uRefl.y)); vec3 rf=textureLod(tRefl,sc,mix(3.4,.4,pud)).rgb; c=mix(c,rf,fr*wt*mix(.62,.96,pud)); }
   float mir=smoothstep(.0135,.0045,V.y)*smoothstep(90.,210.,dist)*uHeat*(1.-uWet)*(1.-ins); if(mir>.0){ vec3 r=vec3(-V.x,abs(V.y)+.004+.004*sin(uTime*5.+u*2.+v*.13),-V.z); c=mix(c,skyLow(normalize(r)),mir*.85); }
   o_=vec4(applyFog(c,vP),1.);
 }`.replace('vec3 dn(vec4', 'vec3 pcHead(vec3 q,float z){ vec3 D=uHeadD[0].xyz; vec3 rt=normalize(vec3(-D.z,0.,D.x)),up=cross(rt,D); vec2 a=vec2(dot(q,rt),dot(q,up))/z; return vec3(beamShape(a)*uHeadD[0].w*.10/(1.+z*z*.0010)); }\nvec3 dn(vec4');
 
 // generic painted / concrete / metal surface for rails, bridge, tunnel and street furniture; uv.z picks the material
-const PROP_FS = /* glsl */`
+export const PROP_FS = /* glsl */`
 in vec3 vP,vN; in vec4 vU; uniform sampler2DArray tDet,tDetN; uniform sampler2D tWear;
 ${TUNNEL_LIGHT}
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard;
+  
   vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; float m=vU.z; float ins=0.; vec3 alb=vec3(.4); float r=.6,mt=0.; vec3 em=vec3(0); vec3 an=abs(N); vec2 q=an.y>.6?vP.xz:an.x>an.z?vP.zy:vP.xy; vec4 w1=texture(tWear,q/9.);
   if(m<.5){ vec3 c=texture(tDet,vec3(q/3.6,5.)).rgb; alb=c*1.25*mix(.8,1.08,w1.g); r=.78; float st=smoothstep(.45,.9,w1.b)*smoothstep(.2,.9,1.-an.y); alb*=1.-.22*st; vec2 n=texture(tDetN,vec3(q/3.6,5.)).xy-.5; N=normalize(N+(an.y>.6?vec3(n.x,0,n.y):an.x>an.z?vec3(0,n.y,n.x):vec3(n.x,n.y,0))*.7); } // concrete
   else if(m<1.5){ alb=vec3(.52,.53,.54)*mix(.78,1.06,w1.g); r=mix(.34,.55,w1.b); mt=.85; } // galvanised steel
@@ -116,7 +116,7 @@ export const Roads = {
     // lookup grid so any position finds its road quickly
     this.cs = 24; this.gn = Math.ceil(HALF * 2 / this.cs); this.grid = new Map(); this.list.forEach((r, ri) => { for (let i = 0; i < r.n - 1; i++) { const R = r.w + 4, x0 = Math.min(r.x[i], r.x[i + 1]) - R, x1 = Math.max(r.x[i], r.x[i + 1]) + R, z0 = Math.min(r.z[i], r.z[i + 1]) - R, z1 = Math.max(r.z[i], r.z[i + 1]) + R; for (let a = Math.floor((x0 + HALF) / this.cs); a <= Math.floor((x1 + HALF) / this.cs); a++) for (let b = Math.floor((z0 + HALF) / this.cs); b <= Math.floor((z1 + HALF) / this.cs); b++) { const k = b * this.gn + a; let l = this.grid.get(k); if (!l) this.grid.set(k, l = []); l.push(ri << 16 | i); } } });
     const [H, P, T] = this.list; this.roadMat = mat({ name: 'road', vs: VS, fs: ROAD_FS, uniforms: { uHeat: this.heat }, offset: -1 });
-    for (const r of this.list) this.ribbon(r, grp); this.bridge(H, grp, shadow); this.tunnel(H, grp); this.guards(grp, shadow); this.lights(H); return grp;
+    for (const r of this.list) this.ribbon(r, grp); for (const o of fuse(grp.children.filter(q => q.material === this.roadMat))) { o.layers.disable(3); o.layers.enable(6); } this.bridge(H, grp, shadow); this.tunnel(H, grp); this.guards(grp, shadow); for (const o of fuse(this.railMeshes || [], 1200)) shadow?.still(new THREE.Mesh(o.geometry, getPropDepth()), [0, 1, 2], 150); this.lights(H); return grp;
   },
   ribbon(r, grp) {
     const w = r.w, off = r.kind > 1 ? [-w - 2.4, -w, -w / 2, 0, w / 2, w, w + 2.4] : [-w - 2.8, -w - 1.3, -w, -w * .5, 0, w * .5, w, w + 1.3, w + 2.8], step = r.w > 6 ? 36 : 44, me = this.list.indexOf(r); const skip = i => { for (let k = 0; k < me; k++) { const q = this.on(k, r.x[i], r.z[i]); if (q && Math.abs(q.u) < q.r.w - (q.r.w > 6 ? .6 : .4)) return true; } return false; };
@@ -140,7 +140,7 @@ export const Roads = {
     const mid = (s0 + s1) / 2, sp = 150; this.pylons = []; for (const ps of [mid - sp, mid + sp]) { const c = at(ps), yaw = Math.atan2(-c.tz, c.tx) + Math.PI / 2, base = -14, tip = c.y + 92, y1 = c.y - 3; const nx = -c.tz, nz = c.tx; for (const sd of [-1, 1]) { m.tube([[c.x + nx * sd * 9, base, c.z + nz * sd * 9], [c.x + nx * sd * 14.5, y1, c.z + nz * sd * 14.5], [c.x + nx * sd * 2.0, c.y + 58, c.z + nz * sd * 2.0], [c.x + nx * sd * 1.2, tip, c.z + nz * sd * 1.2]], [3.2, 2.6, 1.9, 1.3], 8, 0); } m.box(c.x, c.y - 3.6, c.z, 14.6, 1.3, 1.7, yaw + Math.PI / 2 * 0, 0); m.tube([[c.x, c.y + 56, c.z], [c.x, tip + 3, c.z]], [2.3, 1.5], 8, 0); m.box(c.x, tip + 4, c.z, .5, .6, .5, 0, 9); m.box(c.x, -4, c.z, 15, 5, 7, yaw, 0); this.pylons.push([c.x, c.z]);
       for (const dir of [-1, 1]) for (let k = 1; k <= 13; k++) { const e = at(clamp(ps + dir * k * 10.9, s0 + 3, s1 - 3)), top = c.y + 60 + k * 2.3; for (const sd of [-1, 1]) wr.tube([[c.x + c.tx * dir * 1.6, top, c.z + c.tz * dir * 1.6], [e.x - e.tz * sd * (W + .75), e.y + .1, e.z + e.tx * sd * (W + .75)]], .085, 4, 5); } }
     for (const s of [s0 + 40, s1 - 40]) { const c = at(s); for (const sd of [-1, 1]) m.tube([[c.x - c.tz * sd * 6, -12, c.z + c.tx * sd * 6], [c.x - c.tz * sd * 6, c.y - 2, c.z + c.tx * sd * 6]], 1.4, 8, 0); }
-    const g = m.geo(), o = new THREE.Mesh(g, getPropMat()); o.layers.enable(2); o.layers.enable(3); grp.add(o); shadow?.add(new THREE.Mesh(g, getPropDepth())); { const wo = new THREE.Mesh(wr.geo(), getWireMat()); wo.renderOrder = 70; wo.layers.enable(2); grp.add(wo); } this.railSeg(r, s0, s1, W + .3);
+    const g = m.geo(), o = new THREE.Mesh(g, getPropMat()); o.layers.enable(2); o.layers.enable(3); grp.add(o); shadow?.still(new THREE.Mesh(g, getPropDepth())); { const wo = new THREE.Mesh(wr.geo(), getWireMat()); wo.renderOrder = 70; wo.layers.enable(2); grp.add(wo); } this.railSeg(r, s0, s1, W + .3);
   },
   railSeg(r, a, b, u) { for (const sd of [-1, 1]) { let p = null; for (let s = a; s <= b; s += 6) { const c = this.at(r, s), q = [c.x - c.tz * sd * u, c.z + c.tx * sd * u]; if (p) this.rails.push([p[0], p[1], q[0], q[1], c.y]); p = q; } } },
   tunnel(r, grp) {
@@ -157,7 +157,7 @@ export const Roads = {
       const w = r.w > 6 ? 5 : 9; const g = need.slice(); for (let i = 0; i < r.n; i++) if (need[i]) for (let k = -w; k <= w; k++) if (i + k >= 0 && i + k < r.n && r.f[i + k] === 0) g[i + k] = 1; const dead = i => need[i] === 0 && this.list.some((_, k) => { const o = this.on(k, r.x[i] - r.tz[i] * sd * u, r.z[i] + r.tx[i] * sd * u); return o && o.r !== r && Math.abs(o.u) < o.r.w + 5; });
       let i = 0; while (i < r.n) { if (!g[i] || dead(i)) { i++; continue; } let j = i; while (j + 1 < r.n && g[j + 1] && !dead(j + 1) && j - i < 60) j++; if (j - i > 3) this.rail(r, i, j, sd, u, grp, shadow); i = j > i ? j : i + 1; if (j - i < 1 && !(j + 1 < r.n && g[j + 1])) i = j + 1; } }
   },
-  rail(r, a, b, sd, u, grp, shadow) { const m = new Mesh(), pr = [[0, .42], [.06, .50], [0, .58], [.0, .62], [.06, .70], [0, .78]]; let prev = null; const pt = i => [r.x[i] - r.tz[i] * sd * u, this.surf(r, Math.min(i, r.n - 2), 0, sd * u), r.z[i] + r.tx[i] * sd * u]; let q = null; for (let i = a; i <= b; i++) { const [x, y, z] = pt(i), ix = r.tz[i] * sd, iz = -r.tx[i] * sd, ring = [], end = i === a || i === b ? .35 : 0; pr.forEach(([o, h], k) => { const ny = k % 3 === 0 ? -.6 : k % 3 === 2 ? .6 : 0; ring.push(m.v(x + ix * o, y + h - end, z + iz * o, ix * .8, ny, iz * .8, r.s[i], h, 1)); }); if (prev) for (let k = 0; k < 5; k++) m.q(prev[k], ring[k], ring[k + 1], prev[k + 1]); prev = ring; if (q) this.rails.push([q[0], q[2], x, z, y]); q = [x, y, z]; if ((i - a) % (r.id === 'hwy' ? 1 : 1) === 0) m.box(x - ix * .09, y + .30, z - iz * .09, .05, .46, .07, Math.atan2(-r.tz[i], r.tx[i]), 1, { noBottom: 1 }); } const g = m.geo(), o = new THREE.Mesh(g, getPropMat()); grp.add(o); o.userData.far = 900; shadow?.add(new THREE.Mesh(g, getPropDepth())); (this.railMeshes ||= []).push(o); },
+  rail(r, a, b, sd, u, grp, shadow) { const m = new Mesh(), pr = [[0, .42], [.06, .50], [0, .58], [.0, .62], [.06, .70], [0, .78]]; let prev = null; const pt = i => [r.x[i] - r.tz[i] * sd * u, this.surf(r, Math.min(i, r.n - 2), 0, sd * u), r.z[i] + r.tx[i] * sd * u]; let q = null; for (let i = a; i <= b; i++) { const [x, y, z] = pt(i), ix = r.tz[i] * sd, iz = -r.tx[i] * sd, ring = [], end = i === a || i === b ? .35 : 0; pr.forEach(([o, h], k) => { const ny = k % 3 === 0 ? -.6 : k % 3 === 2 ? .6 : 0; ring.push(m.v(x + ix * o, y + h - end, z + iz * o, ix * .8, ny, iz * .8, r.s[i], h, 1)); }); if (prev) for (let k = 0; k < 5; k++) m.q(prev[k], ring[k], ring[k + 1], prev[k + 1]); prev = ring; if (q) this.rails.push([q[0], q[2], x, z, y]); q = [x, y, z]; if ((i - a) % (r.id === 'hwy' ? 1 : 1) === 0) m.box(x - ix * .09, y + .30, z - iz * .09, .05, .46, .07, Math.atan2(-r.tz[i], r.tx[i]), 1, { noBottom: 1 }); } const g = m.geo(), o = new THREE.Mesh(g, getPropMat()); grp.add(o); (this.railMeshes ||= []).push(o); },
   lights(H) { const P = this.list[1]; const put = (r, a, b, st, both) => { let k = 0; for (let s = a; s < b; s += st, k++) for (const sd of both ? [-1, 1] : [k % 2 ? 1 : -1]) { const c = this.at(r, s); if (c.i >= 0 && r.f[c.i] === 2) continue; const u = r.w + (r.f[c.i] === 1 ? 1.75 : 1.7); this.lamps.push({ x: c.x - c.tz * sd * u, y: r.f[c.i] === 1 ? c.y : c.y - .1, z: c.z + c.tx * sd * u, yaw: Math.atan2(-(c.tz * sd), -(-c.tx * sd)), dx: c.tz * sd, dz: -c.tx * sd, h: 10.5, arm: 3.0, warm: 1 }); } }; put(H, 40, 2720, 44, 1); put(H, H.L - 1500, H.L - 30, 44, 1); put(H, 3560, 3800, 44, 1); put(P, 30, 420, 40, 0); const S = this.list.find(r => r.id === 'sth'); if (S) { put(S, 40, 1000, 44, 1); let b = 0, bd = 1e9; for (let i = 0; i < S.n; i++) { const d = Math.hypot(S.x[i] - 420, S.z[i] - 3330); if (d < bd) { bd = d; b = S.s[i]; } } this.dera = b; put(S, b - 420, b + 460, 44, 1); } const v = this.view; for (const [a, b] of [[-14, 8], [10, 14]]) this.lamps.push({ x: v[0] + a, y: v[1] - .2, z: v[2] + b, yaw: 0, dx: 1, dz: 0, h: 5, arm: .6, warm: 1 }); },
   // ---- ground used by physics: road surface first, then city paving, then terrain
   ground(x, z) { if (inCity(x, z)) return this.cityH(x, z); if (inCity(x, z, 9)) { const q = this.near(x, z); if (!q || Math.abs(q.u) > q.r.w + 1) { const d = Math.max(CITY.x0 - x, x - CITY.x1, CITY.z0 - z, z - CITY.z1); return lerp(CITY.y, Terrain.height(x, z), smooth(0, 9, d)); } } const q = this.near(x, z); if (q) { const a = Math.abs(q.u); const h = this.surf(q.r, q.i, q.t, q.u); if (a <= q.r.w + 1.3 || q.r.f[q.i]) return h; return Math.max(h, Terrain.height(x, z)); } return Terrain.height(x, z); },

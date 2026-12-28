@@ -75,7 +75,7 @@ const VS = `in vec3 position; in vec4 normal,sI,sW,iA,iB; in vec2 uv; uniform sa
 const FS = /* glsl */`
 in vec3 vP,vN,vO; in vec2 vU; flat in vec4 vT; uniform sampler2D tSkin,tSkinN; uniform float uId;
 void main(){
-  if(dot(vec4(vP,1.),uClip)<0.) discard; vec3 t=texture(tSkin,vU).rgb,V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
+   vec3 t=texture(tSkin,vU).rgb,V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 alb=t*t; float L=dot(alb,vec3(.3,.6,.1)); alb=mix(vec3(L)*1.12,alb,vT.w)*vT.rgb; float far=smoothstep(34.,10.,dist);
   if(far>.0){ vec3 q=texture(tSkinN,vU).xyz*2.-1.; q.y=-q.y; vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 a=cross(dy,N),b=cross(N,dx),T=a*ux.x+b*uy.x,Bt=a*ux.y+b*uy.y; float iv=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); N=normalize(N*max(q.z,.2)+(T*q.x+Bt*q.y)*iv*far*1.5); }
   if(dist<9.){ float h=vn(vU*vec2(900.,260.))*.6+vn(vU*vec2(420.,1500.))*.4; alb*=mix(1.,.72+.56*h,smoothstep(9.,2.5,dist)); } // single hairs
