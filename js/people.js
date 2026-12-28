@@ -42,7 +42,7 @@ void main(){
   vec4 t=texture(tSkin,vec3(vU,float(l))); float mk=clamp(t.a*2.-1.,0.,1.); vec3 V=uCam-vP; float dist=length(V); V/=dist; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   if(l==2&&HAIR>0&&mk<mix(.12,.75,fract(ign(gl_FragCoord.xy)+.21))) discard;
   vec3 alb=t.rgb*t.rgb; float L=dot(alb,vec3(.3,.6,.1)),sk=clamp((alb.r-alb.b)*9.-.25,0.,1.); float r=.86,sp=.45;
-  vec4 tb=vT.w>.5?vec4(vT.rgb,.62):uTB; if(l==0&&tb.w>0.){ alb=mix(alb,tb.rgb*(L/tb.w),mk); sk*=1.-mk; }
+  float mv=floor(vT.w*.5+.01); vec4 tb=vT.w-mv*2.>.5?vec4(vT.rgb,.62):uTB; if(l==0&&tb.w>0.){ alb=mix(alb,tb.rgb*(L/tb.w),mk); sk*=1.-mk; }
   if(l==2&&HAIR==0&&uTK.w>0.){ alb=mix(alb,uTK.rgb*(.55+.75*L),mk); }
   if(l==2) sk=0.; if(l==1){ sk=max(sk,.15); vec2 e=(vU-EYE)/vec2(.055,.05); if(dot(e,e)<1.){ float lid=mix(-.46,.56,uShut)-.30*e.x*e.x*uShut; if(uShut>.01&&e.y<lid){ vec3 c=texture(tSkin,vec3(.5,.24,1.)).rgb; alb=c*c*vec3(.46,.40,.38)*mix(.75,1.,smoothstep(-.45,.0,e.y))*mix(1.,.05,smoothstep(lid-.22,lid-.10,e.y)); sk=.6; } else { alb*=mix(.30,1.,smoothstep(-.50,-.10,e.y)); r=.08; sp=1.4; sk=0.; } }
     else if(dist<4.){ float nr=smoothstep(4.,1.2,dist); alb*=mix(1.,.93+.12*vn(vU*760.),nr*sk); alb*=mix(1.,.62+.72*vn(vec2(vU.x*1500.,vU.y*300.)),nr*smoothstep(.05,.012,L)); } }
@@ -53,7 +53,7 @@ void main(){
   float s=sunVis(vP+N*.02,N); vec3 c=lit(vP,N,V,alb,r,0.,dim*mix(1.,.45,uIns)*(.72+.28*N.y),s,sp); vec3 rl=roomLight(vP,N); c+=alb*rl;
   float nl=dot(N,uSunDir); c+=alb*vec3(1.,.32,.16)*uSunCol*s*sk*.10*smoothstep(-.35,.15,nl)*smoothstep(.55,.0,nl); // light passing through skin
   if(l!=1){ float f=pow(1.-sat(dot(N,V)),4.); c+=alb*(ambient(N)*dim+rl)*f*.28*(1.-sk); } // soft edge of woven cloth
-  o_=vec4(applyFog(c,vP),uId);
+  o_=vec4(applyFog(c,vP),mv>.5?mv:uId);
 }`;
 const uni = v => ({ value: v });
 export const tints = () => ({ uTB: uni(new THREE.Vector4(0, 0, 0, 0)), uTK: uni(new THREE.Vector4(0, 0, 0, 0)), uId: uni(1), uHide: uni(0), uIns: uni(0), uShut: uni(0), uSway: uni(new THREE.Vector4(0, 0, 0, 1)) });

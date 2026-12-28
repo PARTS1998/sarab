@@ -85,6 +85,7 @@ void main(){
   else if(k==16&&uIn>.5&&vL.y<1.3){ alb=vec3(.004); r=.9; }
   else if(k==16){ // lamps of the older cars: ribbed glass seen in a photograph
     vec3 t=texture(tLamp,vU).rgb; alb=t*t*.85; r=.10; cc=1.; float red=step(t.g*1.7+.06,t.r),amb=step(t.b*1.9+.08,t.g)*(1.-red),l2=max(t.r,max(t.g,t.b)); l2*=l2; vec3 blink=vec3(1.,.34,.02)*step(.5,fract(uTime*1.45))*(vL.x<0.?lt.z:lt.w)*15.; if(max(vU.x*.3,vU.y)<.1){ alb=t*t; r=.2; em=alb*uLamp*1.5; } else if(vL.z<0.) em=amb>.5?blink:red>.5?vec3(0):HLC*vec3(1.,.97,.89)*lt.y*24.*l2; else { em=red>.5?vec3(1.,.016,.008)*(lt.x*20.+lt.y*4.)*l2*1.8:amb>.5?blink:vec3(1.,.97,.93)*uLt2.z*9.*l2; alb*=1.-.85*TSM; em*=1.-.60*TSM; } }
+  else if(k==18){ em=alb*vec3(1.,.95,.86)*uLt2.w*(1.+mt*22.); mt=0.; }
   else if(k==14){ sp=.55; }
   else if(k==15){ // live rear view for the driver; from outside the surroundings are enough
     int q=vL.x<-.6?0:vL.x>.6?2:1; vec3 Rm=reflect(-V,N); vec3 m;

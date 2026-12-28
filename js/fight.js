@@ -95,7 +95,7 @@ export const Fight = {
   boom(p, S = 1, own) {
     const x = p.x, y = p.y, z = p.z, g = this.G.floor(x, z, y + .5), H = Hero, w = this.ctx.who().p, dist = w.distanceTo(p), rad = 6.2 * S; Fx.boom(x, y, z, S, g); Audio.boom(dist, S); this.ctx.shake(clamp(1.6 - dist / 28, 0, 1.4) * S); Crowd.scare(x, z, 90);
     for (const q of Crowd.peds) { const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || .1; if (d > rad || q.job || Math.abs(q.y - y) > 5) continue; const k = 1 - d / rad; Crowd.hurt(q, dx / d * (3 + 9 * k), dz / d * (3 + 9 * k), 2 + 4.5 * k, 40 + 150 * k); }
-    for (const c of [...Traffic.cars, ...Traffic.parked]) { if (c === own) continue; const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || .1; if (d > rad + 2) continue; const k = 1 - d / (rad + 2); c.hp = (c.hp ?? 260) - 330 * k; c.m ||= 1700; Traffic.strike(c, null, c.m * (2 + 7 * k), -dx / d, -dz / d, c.x + (R() - .5) * 2, c.z + (R() - .5) * 2); c.soft = 0; if (c.hp <= 0 && !c.burnt && !c.fuse) c.fuse = .35 + R() * .9; }
+    for (const c of [...Traffic.cars, ...Traffic.parked]) { if (c === own) continue; const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || .1; if (d > rad + 2) continue; const k = 1 - d / (rad + 2); c.hp = (c.hp ?? 260) - 330 * k; c.m ||= 1700; Traffic.strike(c, null, c.m * (2 + 7 * k), -dx / d, -dz / d, c.x + (R() - .5) * 2, c.z + (R() - .5) * 2); if (c.bus) { c.hp = 260; continue; } c.soft = 0; if (c.hp <= 0 && !c.burnt && !c.fuse) c.fuse = .35 + R() * .9; }
     this.ctx.blast(p, rad, S); if (this.ctx.onFoot()) { const dx = H.p.x - x, dz = H.p.z - z, d = Math.hypot(dx, dz) || .1; if (d < rad && Math.abs(H.p.y - y) < 4) { const k = 1 - d / rad; this.hurt(20 + 105 * k, dx / d, dz / d, 2 + k); } }
   },
 

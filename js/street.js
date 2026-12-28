@@ -1,4 +1,5 @@
 // What makes a street a street: thousands of small things on the walls and pavements of the city. Every kind is drawn once and copied to all its places.
+import { sides } from './lines.js';
 import { THREE, G, Q, TAU, clamp, lerp, rng, hi2, loadBitmap, texArray } from './core.js';
 import { Estate } from './estate.js';
 import { mat, depthMat } from './glsl.js';
@@ -158,7 +159,7 @@ export const Street = {
     this.walls(City, put, R, thin); this.pavements(City, put, R, thin);
     const mats = {}, deps = {}; for (const n in THINGS) { const T = THINGS[n], L = this.list[n]; if (!L.length) continue; const k = new Kit(); T.k(k); const ax = T.ax ?? -1, m = mat({ name: 'street', vs: VS(ax), fs: FS, side: THREE.DoubleSide, uniforms: { ...U, uFade: { value: new THREE.Vector2((T.from || 0) * far, T.far * far) } } }); const src = k.geo(); const p = new Pool([{ src, mat: m, far: T.far * far, order: 7, refl: T.refl }], Math.min(L.length, T.max || 4000), 60); for (const a of L) p.add(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); p.done(); p.lods[0].mesh.name = n; scene.add(p.lods[0].mesh); this.pools.push(p);
       if (T.sh && Q.casc > 2) { const d = deps[ax] ||= depthMat(`in vec3 position; in vec4 iA,iB; void main(){ vec3 p=position; ${ax === 0 ? 'p.x*=iB.w;' : ax === 1 ? 'p.y*=iB.w;' : ''} p*=iA.w; gl_Position=projectionMatrix*viewMatrix*vec4(vec3(p.x*iB.x+p.z*iB.y,p.y,-p.x*iB.y+p.z*iB.x)+iA.xyz,1.); }`), s = new THREE.Mesh(p.lods[0].geo, d); s.frustumCulled = false; shadow.add(s, [0, 1]); } }
-    this.list = null; this.k = 0;
+    this.at = Object.fromEntries(['cafe', 'bench', 'bus', 'crates'].map(n => [n, this.list[n].map(a => [a[0], a[1], a[2], a[4]])])); this.list = null; this.k = 0;
   },
   // which streets are the busy ones: 1 = market street, less elsewhere
   busy(x, z, ns) { const r = Math.hypot(x + 1560, z - 840); if (ns && Math.abs(x + 1800) < 14 && z > 230 && z < 1330) return 1; return r < 420 ? .74 : r < 640 ? .60 : .42; },
@@ -190,14 +191,14 @@ export const Street = {
     }
   },
   pavements(City, put, R, thin) {
-    const { ox, oz, n } = CITY;
+    const { ox, oz, n } = CITY, shel = sides((i, j, k) => { const m = Estate.blocks[i + ',' + j]; return !(m && (Estate.sides[m] || [2]).includes(k)); }); this.stops = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const bx = ox + i * 120 + 8, bz = oz + j * 120 + 8, mine = Estate.blocks[i + ',' + j], keep = mine ? Estate.sides[mine] || [2] : [];
       for (let k = 0; k < 4; k++) { // north, south, west, east side of the block
         const ns = k > 1, sg = k % 2 ? 1 : -1, P = (t, e) => ns ? [k === 2 ? bx + e : bx + 104 - e, bz + t] : [bx + t, k === 0 ? bz + e : bz + 104 - e], rot = k === 0 ? Math.PI : k === 1 ? 0 : k === 2 ? -Math.PI / 2 : Math.PI / 2, D = this.busy(ns ? bx + (sg > 0 ? 112 : -8) : bx + 52, ns ? bz + 52 : bz + (sg > 0 ? 112 : -8), ns), edge = (i === 0 && k === 2) || (i === n - 1 && k === 3) || (j === 0 && k === 0) || (j === n - 1 && k === 1);
         this.strings(P, k, D, put, R, bx, bz, i); if (keep.includes(k)) continue;
         const free = (o, t, e, r = rot, ...a) => { const [x, z] = P(t, e); put(o, x, TOP, z, r, ...a); this.block(o, x, z, r); };
         for (const t of [13, 39, 65, 91]) if (R() < .55 * thin) free('bin', t + 1.1, 1.05); if (R() < .35 * thin) free('hydrant', 26 + R() * 3, .85); if (R() < .30 * thin) free('cab', 76 + R() * 6, 1.25, rot + Math.PI);
-        for (const t of [22, 42, 82]) if (R() < (.34 + D * .3) * thin) free(R() < .55 ? 'bench' : 'planter', t + (R() - .5) * 3, 2.45, rot + (R() < .5 ? Math.PI : 0)); if (!edge && R() < .34) { free('bus', 62, 1.75, rot, 40 + Math.floor(R() * 4)); const [x, z] = P(63.8, 1.7); this.glow.push([x, z, 6, [.7, .75, 1]]); }
+        for (const t of [22, 42, 82]) if (R() < (.34 + D * .3) * thin) free(R() < .55 ? 'bench' : 'planter', t + (R() - .5) * 3, 2.45, rot + (R() < .5 ? Math.PI : 0)); { const by = !edge && R() < .34, pic = by ? Math.floor(R() * 4) : (i + j * 3 + k) % 4, main = shel.get(`${i},${j},${k}`); if (main || (by && main !== undefined)) { free('bus', 62, 1.75, rot, 40 + pic); const [x, z] = P(63.8, 1.7), [a, b] = P(62, 1.75); this.glow.push([x, z, 6, [.7, .75, 1]]); this.stops.push({ key: `${i},${j},${k}`, x: a, z: b, rot, main: !!main }); } }
         for (const a of [9.2, 10.9, 12.6]) if (R() < .8 * thin) { free('bollard', a - 1.2, .62); free('bollard', 104 - a + 1.2, .62); }
         // the road along this side: covers, gratings, a forgotten cone
         for (let q = 0; q < 3; q++) if (R() < .75 * thin) { const [x, z] = P(12 + q * 30 + R() * 16, -(1.6 + R() * 4.6)); put('lid', x, CITY.y + .012, z, R() * 6); } for (const t of [17, 43, 69, 95]) if (R() < .8 * thin) { const [x, z] = P(t, -.24); put('drain', x, CITY.y + .010, z, rot); } if (R() < .10 * thin) for (let q = 0; q < 4; q++) free('cone', 30 + q * 2.1, -.7 - q * .12); } }
